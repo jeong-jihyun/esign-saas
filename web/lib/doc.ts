@@ -1,6 +1,6 @@
 /** 문서 규칙. 화면과 떼어 두어 npm test로 확인한다. */
 export type SignerStep = "wait" | "sent" | "viewed" | "signed" | "declined";
-export type Signer = { name: string; org: string; me?: boolean; step: SignerStep; at?: Date };
+export type Signer = { id?: string; mailOk?: boolean | null; name: string; org: string; me?: boolean; step: SignerStep; at?: Date };
 export type Status = "draft" | "going" | "done" | "declined" | "expired" | "void";
 export type Log = { what: string; who: string; at: Date; more?: string };
 export type Doc = { id: string; title: string; order: "seq" | "all"; status: Status; due: Date; cc: string; why?: string; note?: string; signers: Signer[]; log: Log[] };
@@ -10,6 +10,8 @@ const ZONE = "Asia/Seoul";
 const dayNo = (d: Date) => Math.floor((d.getTime() + 9 * 3600e3) / 864e5);
 export const daysLeft = (due: Date, now = new Date()) => dayNo(due) - dayNo(now);
 export const dayText = (d: Date) => new Intl.DateTimeFormat("ko-KR", { timeZone: ZONE, month: "long", day: "numeric" }).format(d);
+/** 계약서 날짜 칸에 적는 모양: 2026. 12. 29. */
+export const dateText = (d: Date) => new Intl.DateTimeFormat("ko-KR", { timeZone: ZONE, year: "numeric", month: "numeric", day: "numeric" }).format(d);
 export const timeText = (d: Date) => `${dayText(d)} ${new Intl.DateTimeFormat("ko-KR", { timeZone: ZONE, hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23" }).format(d)}`;
 /** 오늘부터 n일 뒤 한국 시각 */
 export const koreaTime = (days: number, h = 0, m = 0, s = 0, now = new Date()) => new Date((dayNo(now) + days) * 864e5 - 9 * 3600e3 + (h * 3600 + m * 60 + s) * 1000);

@@ -1,5 +1,5 @@
 /** 보내기 규칙. 화면과 떼어 두어 npm test로 확인한다. */
-import type { Doc } from "./doc.ts";
+import type { Doc, Signer } from "./doc.ts";
 export type Person = { key: string; me: boolean; name: string; org: string; email: string };
 export type Kind = "sign" | "date" | "name" | "check";
 /** 자리와 크기는 쪽의 너비와 높이에 대한 %. s는 Person.key, p는 0부터 */
@@ -65,5 +65,13 @@ export const resume = (d: Draft) => [0, 1, 2].find((i) => Object.keys(gaps(d, i)
 /** 사람을 빼면 그 사람의 칸도 뺀다. 다른 사람의 칸은 그대로 둔다. */
 export const dropPerson = (d: Draft, key: string): Draft => ({ ...d, signers: d.signers.filter((x) => x.key !== key), fields: d.fields.filter((f) => f.s !== key) });
 export const sizeText = (n: number) => n < 1024 * 1024 ? `${Math.max(1, Math.round(n / 1024))}KB` : `${(n / 1024 / 1024).toFixed(1)}MB`;
-/** 문서 목록에서 쓰는 모양 */
+/** DB 한 줄. 보낸 뒤에는 서명자와 감사 기록이 붙는다 */
+export type Row = Draft & { status: "draft" | "going" | "done" | "declined" | "void"; from_name: string; due_at: string | null; ended_at: string | null; why: string; sign_signers: { id: string; no: number; me: boolean; name: string; org: string; email: string; step: Signer["step"]; step_at: string | null; mail_ok: boolean | null }[]; sign_events: { id: number; at: string; what: string; who: string; more: string; ip_head: string }[] };
+/** 보낸 문서. 기한이 지났는데 끝나지 않았으면 만료로 본다 */
+export function toSent(d: Row, now = new Date()): Doc {
+  const due = new Date(d.due_at ?? 0), late = d.status === "going" && due < now, log = [...d.sign_events].sort((a, b) => a.id - b.id).map((e) => ({ what: e.what, who: e.who, at: new Date(e.at), more: [e.more, e.ip_head && `IP ${e.ip_head}`].filter(Boolean).join(", ") || undefined }));
+  return { id: d.id, title: d.title, order: d.ord, status: late ? "expired" : (d.status as Doc["status"]), due, cc: d.cc, why: d.why || undefined, log: late ? [...log, { what: "만료", who: "시스템", at: due, more: undefined }] : log,
+    signers: [...d.sign_signers].sort((a, b) => a.no - b.no).map((x) => ({ id: x.id, name: x.name, org: x.org, me: x.me, step: x.step, at: x.step_at ? new Date(x.step_at) : undefined, mailOk: x.mail_ok })) };
+}
+/** 작성 중인 문서를 목록에서 쓰는 모양 */
 export const toDoc = (d: Draft): Doc => ({ id: d.id, title: d.title, order: d.ord, status: "draft", due: new Date(0), cc: d.cc, signers: d.signers.map((x) => ({ name: x.name || "이름 없음", org: x.org, me: x.me, step: "wait" })), log: [], note: resume(d) === 3 ? "보낼 준비가 됐어요" : ["", "서명자를 정할 차례예요", "서명 칸을 놓을 차례예요"][resume(d)] || "이름을 적을 차례예요" });

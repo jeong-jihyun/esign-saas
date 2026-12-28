@@ -21,11 +21,12 @@ for (const [width, height] of [[320, 640], [390, 844], [884, 1104], [1440, 900]]
     if (u.pathname.endsWith("/sign_profiles")) { if (q.method() === "GET") return json(row ? [row] : []); if (q.method() === "POST") row = [q.postDataJSON()].flat()[0]; if (q.method() === "DELETE") row = null; return r.fulfill({ status: 201, headers: { "access-control-allow-origin": "*" } }); }
     if (u.pathname.endsWith("/sign_docs")) {
       const id = u.searchParams.get("id")?.slice(3), i = docs.findIndex((d) => d.id === id), m = q.method();
-      if (m === "GET") return json([...docs].sort((a, b) => (a.updated_at < b.updated_at ? 1 : -1)));
+      if (m === "GET") return json([...docs].sort((a, b) => (a.updated_at < b.updated_at ? 1 : -1)).map((d) => ({ status: "draft", sign_signers: [], sign_events: [], ...d })));
       if (m === "POST") { const d = [q.postDataJSON()].flat()[0]; assert.ok(files.has(d.file_path) && d.file_path.startsWith(user.id + "/")); docs.push(d); return json([{ id: d.id }], 201); }
       if (m === "PATCH") { saves++; if (i < 0) return json([]); docs[i] = { ...docs[i], ...q.postDataJSON() }; return json([{ id }]); }
       if (m === "DELETE") { if (id) docs.splice(i, 1); else docs.length = 0; return json([{ id }]); }
     }
+    if (u.pathname.endsWith("/functions/v1/sainham")) { const x = q.postDataJSON(); if (x.a === "send") return json({ ok: false, msg: "메일 보내기 설정이 아직 안 됐어요. 계약서는 저장돼 있어요" }); assert.equal(x.a, "erase"); docs.length = 0; files.clear(); return json({ ok: true }); }
     if (u.pathname.includes("/storage/v1/object")) {
       const path = decodeURIComponent(u.pathname.split("/sign-docs/")[1] ?? ""), m = q.method();
       if (u.pathname.includes("/list/")) return json([...files.keys()].map((n) => ({ name: n.split("/")[1], id: n })));
@@ -85,7 +86,7 @@ for (const [width, height] of [[320, 640], [390, 844], [884, 1104], [1440, 900]]
   let q1 = await fd.boundingBox(); assert.ok(Math.abs(q1.x - q0.x - 40) < 2 && Math.abs(q1.y - q0.y - 32) < 2, `${width} 끌기 ${q1.x - q0.x}, ${q1.y - q0.y}`); assert.equal(await p.locator(".fd").count(), 3, "끌고 나서 새 칸이 생기지 않는다");
   await btn("크게").click(); assert.ok((await fd.boundingBox()).width > q1.width * 1.1); await shot("send2b", true); await fd.focus(); await p.keyboard.press("ArrowRight"); await p.keyboard.press("Delete"); assert.equal(await p.locator(".fd").count(), 2);
   await p.getByLabel("쪽 고르기").selectOption("0"); assert.equal(await p.locator(".fd").count(), 0); await btn("다음: 확인").click(); await p.getByRole("heading", { name: "이대로 맞나요?" }).waitFor(); await btn("14일").click(); await shot("send3", true); await wide("send3");
-  await btn("저장하기").click(); await p.waitForURL("**/docs?id=*"); await p.getByRole("link", { name: "이어서 작성하기" }).waitFor(); assert.equal(docs[0].days, 14); assert.equal(docs[0].fields.length, 2); assert.equal(docs.length, 1); await p.waitForTimeout(2700); await shot("draft", true); await wide("draft");
+  await btn("서명 요청 보내기").click(); await p.getByText("메일 보내기 설정이 아직 안 됐어요").waitFor(); await p.waitForTimeout(300); await p.locator('nav a[href="/docs"]').click(); await p.locator(".list .doc").first().click(); await p.waitForURL("**/docs?id=*"); await p.getByRole("link", { name: "이어서 작성하기" }).waitFor(); assert.equal(docs[0].days, 14); assert.equal(docs[0].fields.length, 2); assert.equal(docs.length, 1); await p.waitForTimeout(2700); await shot("draft", true); await wide("draft");
   // 이어서 열고, 파일을 바꾸면 예전 파일이 지워진다
   await p.getByRole("link", { name: "이어서 작성하기" }).click(); await p.getByRole("heading", { name: "이대로 맞나요?" }).waitFor(); for (let i = 0; i < 3; i++) await p.getByRole("button", { name: "이전 단계" }).click(); const was = docs[0].file_path; await pickPdf("고친 계약서.pdf", pdf); await p.getByText("고친 계약서.pdf").waitFor(); await btn("다음: 서명자").click(); await p.getByRole("heading", { name: "누가 서명하나요?" }).waitFor(); await p.waitForTimeout(150);
   assert.notEqual(docs[0].file_path, was); assert.deepEqual([...files.keys()], [docs[0].file_path]); assert.equal(docs[0].fields.length, 2);

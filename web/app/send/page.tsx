@@ -6,7 +6,8 @@ import { Photo } from "@/components/art";
 import { Icon, type IconName } from "@/components/icons";
 import { Place } from "@/components/Place";
 import { toast } from "@/components/Shell";
-import { load, useAccount } from "@/lib/account";
+import { load, saveProfile, useAccount } from "@/lib/account";
+import { call } from "@/lib/api";
 import { dayText, koreaTime } from "@/lib/doc";
 import { blank, COLORS, DAYS, dropPerson, gaps, label, MAX, person, resume, sizeText, type Draft } from "@/lib/draft";
 import { loadDrafts, readFile, saveDraft, useDrafts } from "@/lib/drafts";
@@ -49,7 +50,10 @@ function Wizard({ first }: { first: Draft }) {
     if (bad) return toast(bad);
     if (file) { setFile(null); router.replace(`/send?id=${d.id}`, { scroll: false }); }
     if (step < 3) return go(step + 1);
-    toast("계약서를 저장했어요"); router.push(`/docs?id=${d.id}`);
+    // 이름과 회사를 한 번도 저장하지 않았으면 지금 보이는 값으로 저장하고 보낸다
+    setBusy("보내는 중"); const r = (await saveProfile({}).catch(() => false)) ? await call<{ failed: string[] }>({ a: "send", id: d.id }) : { ok: false as const, msg: "보내지 못했어요. 인터넷 연결을 확인해 주세요" }; setBusy("");
+    if (!r.ok) return setErr({ send: r.msg });
+    void loadDrafts(me!.id); toast(r.failed.length ? `${r.failed.join(", ")} 님에게 메일이 안 갔어요. 링크를 복사해 보내 주세요` : d.ord === "seq" && d.signers[0].me ? "보냈어요. 먼저 내가 서명하면 돼요" : "서명 링크를 보냈어요"); router.push(`/docs?id=${d.id}`);
   };
   const er = (k: string) => err[k] && <p className="err" role="alert" id={k + "-e"}>{err[k]}</p>, bad = (k: string) => ({ id: k, "aria-invalid": !!err[k] || undefined, "aria-describedby": err[k] ? k + "-e" : undefined });
   const who = (key: string, x: Partial<Draft["signers"][number]>) => set((v) => ({ ...v, signers: v.signers.map((y) => (y.key === key ? { ...y, ...x } : y)) }));
@@ -79,8 +83,8 @@ function Wizard({ first }: { first: Draft }) {
       <div className="f"><label htmlFor="ms">함께 보낼 말</label><textarea className="in" id="ms" maxLength={500} value={d.message} onChange={(e) => set((v) => ({ ...v, message: e.target.value }))} /></div>
       <label className="ck"><input type="checkbox" checked={d.remind} onChange={(e) => set((v) => ({ ...v, remind: e.target.checked }))} /><span>서명하지 않으면 2일, 5일째 아침 9시에 메일로 알림</span></label>
       <p className="note wa">{bond && <b>이 계약서에 보증 내용이 있는 것 같아요.<br /></b>}개인 보증이나 연대보증은 전자서명으로는 효력이 없을 수 있어요. 그 부분은 종이로 받아 주세요.</p>
-      <p className="note">지금은 저장까지 할 수 있어요. 링크 보내기는 다음 단계에서 열려요.</p></div>}
-    {(step !== 2 || sheet) && <div className={step === 2 ? "foot flat" : "foot"}><button className="btn" disabled={!!busy} onClick={() => void next()}>{busy ? busy : step < 3 ? `다음: ${STEPS[step + 1]}` : "저장하기"}</button></div>}
+      <p className="note">{d.ord === "seq" && d.signers[0].me ? "먼저 내가 서명하면, 다음 사람에게 메일로 링크가 가요." : d.ord === "seq" ? `${d.signers[0].name} 님부터 차례로 메일로 링크가 가요.` : "모두에게 메일로 링크가 가요."} 보낸 뒤에는 고칠 수 없어요.</p>{er("send")}</div>}
+    {(step !== 2 || sheet) && <div className={step === 2 ? "foot flat" : "foot"}><button className="btn" disabled={!!busy} onClick={() => void next()}>{busy ? busy : step < 3 ? `다음: ${STEPS[step + 1]}` : "서명 요청 보내기"}</button></div>}
   </div>;
 }
 function Send() {
@@ -90,8 +94,8 @@ function Send() {
   if (a.step === "out") return <div className="nar">{Top}<div className="stack"><div className="card tc"><Photo name="sign" alt="휴대폰 화면에 서명하는 손" soon /><div><h2>계약서를 보내 보세요</h2><p className="mu">로그인하면 계약서를 올리고 서명 칸을 놓을 수 있어요.</p><Link className="btn" href="/login">로그인</Link></div></div>{INTRO.map(([icon, t, s], i) => <div className="card row" key={t}><span className="art"><Icon name={icon} /></span><div><h3>{i + 1}. {t}</h3><p className="s mu">{s}</p></div></div>)}</div></div>;
   if (a.step === "wait" || !list) return <div className="nar">{Top}<div className="empty mu">불러오고 있어요.</div></div>;
   // 새 계약서를 저장해 주소에 번호가 붙어도 쓰던 화면을 그대로 둔다
-  const mine = { name: a.profile.name, org: a.profile.company, email: a.me!.email }, found = list.find((x) => x.id === id);
-  if (id && !found) return <div className="nar">{Top}<div className="empty stack"><p>찾는 계약서가 없어요. 지웠거나 다른 계정의 계약서예요.</p><Link className="btn" href="/docs">문서로 가기</Link></div></div>;
+  const mine = { name: a.profile.name, org: a.profile.company, email: a.me!.email }, found = list.find((x) => x.id === id && x.status === "draft");
+  if (id && !found) return <div className="nar">{Top}<div className="empty stack"><p>찾는 계약서가 없어요. 지웠거나 이미 보낸 계약서예요.</p><Link className="btn" href="/docs">문서로 가기</Link></div></div>;
   if (!id && (!made.current || before.current)) made.current = blank(mine);
   before.current = id;
   const first = id && id !== made.current?.id ? { ...found!, signers: found!.signers.map((x) => (x.me ? { ...x, ...mine } : x)) } : made.current!;

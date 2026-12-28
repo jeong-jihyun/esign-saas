@@ -21,7 +21,7 @@ function stroke(dots: Dot[], last: boolean): Path2D {
   o.forEach(([x, y], i) => { const [a, b] = o[(i + 1) % o.length]; if (i) p.quadraticCurveTo(x, y, (x + a) / 2, (y + b) / 2); else p.moveTo((x + a) / 2, (y + b) / 2); });
   p.closePath(); return p;
 }
-export function Pad({ name, close, done }: { name: string; close: () => void; done: (png: string) => void }) {
+export function Pad({ name, label = "이 서명으로 저장", close, done }: { name: string; label?: string; close: () => void; done: (png: string) => void }) {
   const ref = useRef<HTMLCanvasElement>(null), old = useRef<Path2D[]>([]), now = useRef<Dot[]>([]), id = useRef<number | null>(null), raf = useRef(0), typedOn = useRef(false), [ready, setReady] = useState(false);
   const setup = () => { const c = ref.current!, r = Math.max(2, devicePixelRatio || 1); cancelAnimationFrame(raf.current); raf.current = 0; c.width = c.clientWidth * r; c.height = c.clientHeight * r; const g = c.getContext("2d")!; g.scale(r, r); g.fillStyle = INK; old.current = []; now.current = []; id.current = null; typedOn.current = false; setReady(false); };
   useEffect(() => { setup(); return () => cancelAnimationFrame(raf.current); }, []);
@@ -35,7 +35,7 @@ export function Pad({ name, close, done }: { name: string; close: () => void; do
   return <Modal title="서명을 그려 주세요" close={close}>
     <canvas ref={ref} className="pad" aria-label="서명 그리는 곳" onPointerDown={down} onPointerMove={move} onPointerUp={end} onPointerCancel={end} />
     <div className="row"><button className="btn sm" onClick={setup}>지우기</button>{name.trim() && <button className="btn sm" style={{ flex: 1 }} onClick={typed}>이름 글씨로 하기</button>}</div>
-    <button className="btn" disabled={!ready} onClick={() => done(crop(ref.current!))}>이 서명으로 저장</button>
+    <button className="btn" disabled={!ready} onClick={() => done(crop(ref.current!))}>{label}</button>
     <button className="btn b2" onClick={close}>닫기</button>
   </Modal>;
 }

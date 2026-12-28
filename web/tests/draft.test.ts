@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { autoPlace, blank, dropPerson, gaps, label, mailOk, makeField, moveTo, person, resize, resume, toDoc, type Draft } from "../lib/draft.ts";
+import { autoPlace, blank, dropPerson, gaps, label, mailOk, makeField, moveTo, person, resize, resume, toDoc, toSent, type Draft, type Row } from "../lib/draft.ts";
 import { badge, find } from "../lib/doc.ts";
 const base = (): Draft => { const d = blank({ name: "박서윤", org: "다온", email: "me@daon.kr" }); return { ...d, title: "계약서", pages: 3, signers: [d.signers[0], { ...d.signers[1], name: "김도윤", email: "kim@han.kr" }] }; };
 test("빠진 것 찾기", () => {
@@ -29,3 +29,8 @@ test("서명 자리 자동으로 놓기", () => {
 });
 test("사람을 빼면 그 사람 칸만 빠진다", () => { const d = base(), [a, b] = d.signers.map((x) => x.key), e = dropPerson({ ...d, fields: [makeField(a, "sign", 0, 1, 1, 1), makeField(b, "sign", 0, 1, 1, 1)] }, b); assert.deepEqual([e.signers.length, e.fields.map((f) => f.s)], [1, [a]]); });
 test("목록에서는 작성 중으로 보인다", () => { const x = toDoc(base()); assert.equal(badge(x).text, "작성 중"); assert.equal(x.note, "서명 칸을 놓을 차례예요"); assert.equal(find([x], "draft", "김도윤").length, 1); assert.equal(find([x], "going", "").length, 0); });
+test("보낸 문서 모양", () => {
+  const row = { ...base(), status: "going", from_name: "박서윤", due_at: "2026-12-31T14:59:59Z", ended_at: null, why: "", sign_signers: [{ id: "b", no: 2, me: false, name: "김도윤", org: "", email: "k@k.kr", step: "wait", step_at: null, mail_ok: null }, { id: "a", no: 1, me: true, name: "박서윤", org: "다온", email: "", step: "sent", step_at: null, mail_ok: null }], sign_events: [{ id: 2, at: "2026-12-29T00:00:01Z", what: "열람", who: "박서윤", more: "로그인 확인", ip_head: "1.2.*.*" }, { id: 1, at: "2026-12-29T00:00:00Z", what: "보냄", who: "박서윤", more: "", ip_head: "" }] } as Row;
+  const d = toSent(row, new Date("2026-12-30T00:00:00Z")); assert.deepEqual(d.signers.map((x) => x.id), ["a", "b"]); assert.deepEqual(d.log.map((x) => [x.what, x.more]), [["보냄", undefined], ["열람", "로그인 확인, IP 1.2.*.*"]]); assert.equal(badge(d, new Date("2026-12-30T00:00:00Z")).text, "만료 임박");
+  const late = toSent(row, new Date("2026-12-31T15:00:00Z")); assert.equal(late.status, "expired"); assert.equal(late.log.at(-1)!.what, "만료");
+});

@@ -3,8 +3,8 @@ import { useSyncExternalStore } from "react";
 import type { SupabaseClient, User } from "@supabase/supabase-js";
 
 // 공용 Supabase(다른 프로젝트와 로그인을 함께 쓴다). 공개 키는 화면에 드러나도 되는 값이고, 내 것만 보이게 막는 일은 DB 규칙(RLS)이 한다.
-const URL_ = process.env.NEXT_PUBLIC_SUPABASE_URL || "https://vvnbwfkmjaxgwjfrrbvk.supabase.co";
-const KEY = process.env.NEXT_PUBLIC_SUPABASE_KEY || "sb_publishable_euxWhCbSijGQmKVjqc5imQ_sxpbcxJ_";
+export const URL_ = process.env.NEXT_PUBLIC_SUPABASE_URL || "https://vvnbwfkmjaxgwjfrrbvk.supabase.co";
+export const KEY = process.env.NEXT_PUBLIC_SUPABASE_KEY || "sb_publishable_euxWhCbSijGQmKVjqc5imQ_sxpbcxJ_";
 const AUTH = "sainham.auth";
 
 export type Profile = { name: string; company: string; signature: string | null };
@@ -29,7 +29,7 @@ const toMe = (u: User): Me => {
   const m = u.user_metadata ?? {}, name = [m.name, m.nickname, m.full_name, m.preferred_username].find((x) => typeof x === "string" && x.trim());
   return { id: u.id, email: u.email ?? "", name: String(name ?? u.email?.split("@")[0] ?? "").trim().slice(0, 30), via: VIA[u.app_metadata?.provider ?? ""] ?? "" };
 };
-const hadLogin = () => { try { return !!localStorage.getItem(AUTH); } catch { return false; } };
+export const hadLogin = () => { try { return !!localStorage.getItem(AUTH); } catch { return false; } };
 
 /** 앱을 켤 때 한 번. 로그인한 적이 없으면 아무것도 내려받지 않는다(force = 로그인 화면). */
 export async function startAccount(force = false) {

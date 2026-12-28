@@ -16,7 +16,7 @@ export default function Login() {
     const back = (e: PageTransitionEvent) => { if (e.persisted) setBusy(""); };
     addEventListener("pageshow", back); return () => removeEventListener("pageshow", back);
   }, []);
-  useEffect(() => { if (a.step === "in") router.replace("/"); }, [a.step, router]);
+  useEffect(() => { if (a.step !== "in") return; let to = ""; try { to = sessionStorage.getItem("sainham.next") ?? ""; sessionStorage.removeItem("sainham.next"); } catch { /* 저장이 막힌 브라우저 */ } router.replace(/^\/s\/[0-9a-f]{48}$/.test(to) ? to : "/"); }, [a.step, router]);
   const go = async (provider: string) => {
     setBusy(provider); setErr("");
     try { const { error } = await (await sb()).auth.signInWithOAuth({ provider: provider as Provider, options: { redirectTo: `${location.origin}/login` } }); if (error) throw error; }
