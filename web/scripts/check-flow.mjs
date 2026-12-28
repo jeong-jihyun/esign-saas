@@ -10,7 +10,7 @@ const part = (x) => Buffer.from(JSON.stringify(x)).toString("base64url"), exp = 
 const token = `${part({ alg: "HS256", typ: "JWT" })}.${part({ sub: user.id, exp, role: "authenticated" })}.x`;
 const outside = [];
 for (const [width, height] of [[320, 640], [390, 844], [884, 1104], [1440, 900]]) {
-  let row = null, down = false; const ctx = await b.newContext({ viewport: { width, height } }), p = await ctx.newPage(), errs = []; p.on("pageerror", (e) => errs.push(String(e)));
+  let row = null, down = false; const ctx = await b.newContext({ viewport: { width, height }, hasTouch: true, deviceScaleFactor: 2 }), p = await ctx.newPage(), errs = []; p.on("pageerror", (e) => errs.push(String(e)));
   await ctx.route((u) => !u.href.startsWith(base), async (r) => {
     const q = r.request(), u = new URL(q.url()), json = (d, status = 200) => r.fulfill({ status, contentType: "application/json", headers: { "access-control-allow-origin": "*", "access-control-allow-headers": "*", "access-control-allow-methods": "*" }, body: JSON.stringify(d) });
     if (q.method() === "OPTIONS") return json({});
@@ -38,7 +38,12 @@ for (const [width, height] of [[320, 640], [390, 844], [884, 1104], [1440, 900]]
   await p.locator('nav a[href="/my"]').click(); await p.waitForFunction(() => document.querySelector("#nm")?.value === "시험 사용자");
   await p.getByRole("button", { name: "저장", exact: true }).isDisabled(); await p.fill("#co", "주식회사 다온"); await p.getByRole("button", { name: "저장", exact: true }).click(); await p.getByText("저장했어요").waitFor(); assert.equal(row.company, "주식회사 다온"); assert.equal(row.owner, user.id);
   await p.getByRole("button", { name: "서명 만들기" }).click(); assert.ok(await p.getByRole("button", { name: "이 서명으로 저장" }).isDisabled());
-  const c = await p.locator("canvas").boundingBox(); await p.mouse.move(c.x + 40, c.y + 90); await p.mouse.down(); for (let i = 1; i < 14; i++) await p.mouse.move(c.x + 40 + i * 14, c.y + 90 + (i % 2 ? 30 : -30)); await p.mouse.up(); await shot("pad");
+  // 손가락(터치)으로 떨면서 빠르게 쓰는 흉내. 획 두 개, 두 번째 획 중간에 손바닥이 닿는다
+  const c = await p.locator("canvas").boundingBox(), cdp = await ctx.newCDPSession(p), shake = (i) => ((i * 7919) % 5) - 2;
+  const touch = (type, pts) => cdp.send("Input.dispatchTouchEvent", { type, touchPoints: pts.map(([x, y], id) => ({ x, y, id })) }), k = Math.min(1, c.width / 330);
+  const one = (t) => [c.x + (30 + t * 240) * k, c.y + 110 - Math.sin(t * 19) * 62 * (1 - t * 0.6)], two = (t) => [c.x + (60 + t * 230) * k, c.y + 172 - Math.sin(t * 3) * 14], palm = [c.x + c.width - 14, c.y + 200];
+  for (const [f, n] of [[one, 46], [two, 16]]) for (let i = 0; i <= n; i++) { const [x, y] = f(i / n), q = [x + shake(i) * 0.7, y + shake(i + 3) * 0.7]; await touch(i ? "touchMove" : "touchStart", f === two && i > 6 ? [q, palm] : [q]); if (i === n) await touch("touchEnd", []); }
+  await p.waitForTimeout(80); await shot("pad");
   await p.getByRole("button", { name: "이 서명으로 저장" }).click(); await p.getByText("서명을 저장했어요").waitFor(); assert.match(row.signature, /^data:image\/png;base64,[A-Za-z0-9+/]+=*$/); assert.ok(row.signature.length < 200000, `서명 크기 ${row.signature.length}`);
   await p.reload(); await p.locator(".sigbox img").waitFor(); assert.equal(await p.inputValue("#co"), "주식회사 다온"); await shot("my", true); await wide("my");
   await p.getByRole("button", { name: "다시 만들기" }).click(); await p.getByRole("button", { name: "이름 글씨로 하기" }).click(); await shot("typed"); await p.getByRole("button", { name: "닫기" }).click();
