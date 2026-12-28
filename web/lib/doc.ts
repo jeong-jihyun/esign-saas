@@ -1,9 +1,9 @@
 /** 문서 규칙. 화면과 떼어 두어 npm test로 확인한다. */
 export type SignerStep = "wait" | "sent" | "viewed" | "signed" | "declined";
 export type Signer = { name: string; org: string; me?: boolean; step: SignerStep; at?: Date };
-export type Status = "going" | "done" | "declined" | "expired" | "void";
+export type Status = "draft" | "going" | "done" | "declined" | "expired" | "void";
 export type Log = { what: string; who: string; at: Date; more?: string };
-export type Doc = { id: string; title: string; order: "seq" | "all"; status: Status; due: Date; cc: string; why?: string; signers: Signer[]; log: Log[] };
+export type Doc = { id: string; title: string; order: "seq" | "all"; status: Status; due: Date; cc: string; why?: string; note?: string; signers: Signer[]; log: Log[] };
 
 const ZONE = "Asia/Seoul";
 /** 한국 날짜로 며칠째인지. 보는 기기의 시간대와 상관없이 같다. */
@@ -23,6 +23,7 @@ export function turn(d: Doc): Signer[] {
 export const signedCount = (d: Doc) => d.signers.filter((x) => x.step === "signed").length;
 export type Tone = "in" | "wa" | "ok" | "da" | "no";
 export function badge(d: Doc, now = new Date()): { text: string; tone: Tone } {
+  if (d.status === "draft") return { text: "작성 중", tone: "no" };
   if (d.status === "done") return { text: "완료", tone: "ok" };
   if (d.status === "declined") return { text: "거절", tone: "da" };
   if (d.status === "expired") return { text: "만료", tone: "da" };
@@ -31,6 +32,7 @@ export function badge(d: Doc, now = new Date()): { text: string; tone: Tone } {
 }
 export const dueBadge = (d: Doc, now = new Date()) => { if (d.status !== "going") return ""; const n = daysLeft(d.due, now); return n > 0 ? `D-${n}` : "오늘까지"; };
 export function summary(d: Doc): string {
+  if (d.status === "draft") return d.note ?? "";
   if (d.status === "done") return `${d.signers.length}명 모두 서명했어요`;
   if (d.status === "declined") return "상대가 거절했어요";
   if (d.status === "expired") return "기한이 지났어요";
@@ -38,6 +40,6 @@ export function summary(d: Doc): string {
   const t = turn(d)[0];
   return !t ? "" : t.me ? "내가 서명할 차례예요" : `${t.name} 님이 ${t.step === "viewed" ? "열어 봤어요" : "아직 안 열었어요"}`;
 }
-export type Filter = "going" | "done" | "stopped";
+export type Filter = "draft" | "going" | "done" | "stopped";
 export const inFilter = (d: Doc, f: Filter) => f === "stopped" ? ["declined", "expired", "void"].includes(d.status) : d.status === f;
 export const find = (docs: Doc[], f: Filter, q: string) => { const w = q.trim().toLowerCase(); return docs.filter((d) => inFilter(d, f) && [d.title, ...d.signers.flatMap((x) => [x.name, x.org])].join(" ").toLowerCase().includes(w)).sort((a, b) => +a.due - +b.due); };
