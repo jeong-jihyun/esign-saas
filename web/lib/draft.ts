@@ -30,7 +30,7 @@ export type Spot = { p: number; x: number; y: number };
 /** 서명 칸이 없는 사람에게만 자리를 잡아 준다. 계약서에서 찾은 (인), (서명) 자리를 뒤에서부터 사람 수만큼 쓰고, 모자라면 마지막 쪽 아래에 놓는다. */
 export function autoPlace(people: Person[], fields: Field[], spots: Spot[], pages: number, ratio: (p: number) => number): { fields: Field[]; found: number; added: number } {
   const taken = (s: Spot) => fields.some((f) => f.t === "sign" && f.p === s.p && s.x >= f.x && s.x <= f.x + f.w && s.y >= f.y && s.y <= f.y + f.h);
-  const need = people.filter((x) => !fields.some((f) => f.s === x.key && f.t === "sign")), free = spots.filter((s) => !taken(s)).slice(-need.length || spots.length), out = [...fields]; let found = 0;
+  const need = unsigned(people, fields), free = spots.filter((s) => !taken(s)).slice(-need.length || spots.length), out = [...fields]; let found = 0;
   need.forEach((x, i) => {
     const s = free[i];
     if (s) { found++; out.push(makeField(x.key, "sign", s.p, s.x, s.y, ratio(s.p), 0.75)); return; }
@@ -39,6 +39,10 @@ export function autoPlace(people: Person[], fields: Field[], spots: Spot[], page
   return { fields: out, found, added: need.length };
 }
 export const mailOk = (s: string) => /^[^\s@,;<>]+@[^\s@,;<>]+\.[^\s@,;<>.]{2,}$/.test(s.trim()) && s.trim().length <= 200;
+/** 이름이 같은 사람도 구별되게 부른다: 정지현(나), 정지현(2번) */
+export const label = (all: Person[], x: Person) => { const n = x.name.trim() || "이름 없음"; return x.me ? `${n}(나)` : all.some((y) => y !== x && y.name.trim() === x.name.trim()) ? `${n}(${all.indexOf(x) + 1}번)` : n; };
+/** 서명 칸이 아직 없는 사람 */
+export const unsigned = (people: Person[], fields: Field[]) => people.filter((x) => !fields.some((f) => f.s === x.key && f.t === "sign"));
 /** 단계별로 빠진 것. 열쇠는 입력칸 id */
 export function gaps(d: Draft, step: number): Record<string, string> {
   const e: Record<string, string> = {};
@@ -53,7 +57,7 @@ export function gaps(d: Draft, step: number): Record<string, string> {
     });
     if (d.cc.trim() && !mailOk(d.cc)) e.cc = "메일 주소를 다시 확인해 주세요";
   }
-  if (step === 2) { const no = d.signers.filter((x) => !d.fields.some((f) => f.s === x.key && f.t === "sign")); if (no.length) e.fields = `${no.map((x) => x.name.trim()).join(", ")} 님의 서명 칸이 없어요. 하나 이상 놓아 주세요.`; }
+  if (step === 2) { const no = unsigned(d.signers, d.fields); if (no.length) e.fields = `${no.map((x) => label(d.signers, x)).join(", ")} 님의 서명 칸이 없어요. 하나 이상 놓아 주세요.`; }
   return e;
 }
 /** 이어서 쓸 때 열 단계 */

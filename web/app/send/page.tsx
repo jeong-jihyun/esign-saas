@@ -8,7 +8,7 @@ import { Place } from "@/components/Place";
 import { toast } from "@/components/Shell";
 import { load, useAccount } from "@/lib/account";
 import { dayText, koreaTime } from "@/lib/doc";
-import { blank, COLORS, DAYS, dropPerson, gaps, MAX, person, resume, sizeText, type Draft } from "@/lib/draft";
+import { blank, COLORS, DAYS, dropPerson, gaps, label, MAX, person, resume, sizeText, type Draft } from "@/lib/draft";
 import { loadDrafts, readFile, saveDraft, useDrafts } from "@/lib/drafts";
 import { openPdf, PdfError, readText, type Sheet } from "@/lib/pdf";
 
@@ -74,7 +74,7 @@ function Wizard({ first }: { first: Draft }) {
       <div className="f"><label htmlFor="cc">완료본만 받을 사람 메일 (선택)</label><input className="in" {...bad("cc")} type="email" inputMode="email" autoCapitalize="none" maxLength={200} autoComplete="off" value={d.cc} onChange={(e) => set((v) => ({ ...v, cc: e.target.value }))} />{er("cc")}</div></div>}
     {step === 2 && (sheet ? <Place d={d} set={set} sheet={sheet} err={err.fields} /> : <div className="empty stack">{lost ? <><p>올린 계약서를 불러오지 못했어요.</p><button className="btn" onClick={() => location.reload()}>다시 불러오기</button><button className="btn b2" onClick={() => go(0)}>파일 다시 올리기</button></> : <p className="mu">계약서를 불러오고 있어요.</p>}</div>)}
     {step === 3 && <div className="stack">
-      <div className="card"><dl className="dl"><dt>문서</dt><dd>{d.title}</dd><dt>서명자</dt><dd>{d.signers.map((x) => x.name).join(d.ord === "seq" ? " → " : ", ")}</dd><dt>서명 칸</dt><dd>{d.fields.length}개</dd>{d.cc && <><dt>참조</dt><dd style={{ overflowWrap: "anywhere" }}>{d.cc}</dd></>}</dl></div>
+      <div className="card"><dl className="dl"><dt>문서</dt><dd>{d.title}</dd><dt>서명자</dt><dd>{d.signers.map((x) => label(d.signers, x)).join(d.ord === "seq" ? " → " : ", ")}</dd><dt>서명 칸</dt><dd>{d.fields.length}개</dd>{d.cc && <><dt>참조</dt><dd style={{ overflowWrap: "anywhere" }}>{d.cc}</dd></>}</dl></div>
       <div><p className="lb" style={{ marginBottom: 8 }}>서명 기한: 보낸 날부터 {d.days}일</p><div className="chips">{DAYS.map((n) => <button key={n} className="chip" aria-pressed={d.days === n} onClick={() => set((v) => ({ ...v, days: n }))}>{n}일</button>)}</div><p className="s mu" style={{ marginTop: 8 }}>오늘 보내면 {dayText(koreaTime(d.days, 12))}까지예요.</p></div>
       <div className="f"><label htmlFor="ms">함께 보낼 말</label><textarea className="in" id="ms" maxLength={500} value={d.message} onChange={(e) => set((v) => ({ ...v, message: e.target.value }))} /></div>
       <label className="ck"><input type="checkbox" checked={d.remind} onChange={(e) => set((v) => ({ ...v, remind: e.target.checked }))} /><span>서명하지 않으면 2일, 5일째 아침 9시에 메일로 알림</span></label>
