@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import type { Provider } from "@supabase/supabase-js";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Orb, Photo } from "@/components/art";
+import { Photo } from "@/components/art";
 import { load, sb, startAccount, useAccount } from "@/lib/account";
 
 const SOCIAL: [string, string, string][] = [["kakao", "kakao", "카카오로 로그인"], ["custom:naver", "naver", "네이버로 로그인"], ["google", "google", "Google로 로그인"]];
@@ -22,7 +22,7 @@ export default function Login() {
     try { const { error } = await (await sb()).auth.signInWithOAuth({ provider: provider as Provider, options: { redirectTo: `${location.origin}/login` } }); if (error) throw error; }
     catch { setBusy(""); setErr("로그인 화면을 열지 못했어요. 다시 눌러 주세요."); }
   };
-  return <div className="login"><div className="orb"><Photo name="hello" alt="" fallback={<Orb />} /></div><div><h1>계약서 보내고<br />서명까지 받으세요</h1><p className="mu">서명하는 상대는 로그인하지 않아요.</p></div>
+  return <div className="login"><div className="orb"><Photo name="hello" alt="" soon /></div><div><h1>계약서 보내고<br />서명까지 받으세요</h1><p className="mu">서명하는 상대는 로그인하지 않아요.</p></div>
     {err && <p className="err" role="alert">{err}</p>}
     {a.step === "offline" ? <div className="card stack"><p>서버와 연결이 안 돼요.</p><button className="btn" onClick={() => void load()}>다시 연결</button></div> : a.me ? <p className="card" role="status">{a.me.name || "내 계정"}(으)로 들어가는 중이에요.</p> : <div className="card stack">{SOCIAL.map(([id, cls, name]) => <button key={id} className={`btn ${cls}`} disabled={!!busy} onClick={() => void go(id)}>{busy === id ? "여는 중" : name}</button>)}</div>}
     <p><Link className="inline" href="/privacy">저장하는 정보 보기</Link></p></div>;

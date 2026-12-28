@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { DocCard, Tag } from "@/components/DocCard";
 import { Icon } from "@/components/icons";
+import { Photo } from "@/components/art";
 import { Modal } from "@/components/Modal";
 import { dayText, dueBadge, find, inFilter, timeText, turn, type Doc, type Filter } from "@/lib/doc";
 import { useDocs } from "@/lib/docs";
@@ -26,7 +27,7 @@ function Docs() {
   const [tab, setTab] = useState<Filter | null>(null), [q, setQ] = useState("");
   const f = tab ?? (open ? TABS.find(([k]) => inFilter(open, k))![0] : "going"), list = find(docs, f, q), shown = open ?? list[0];
   if (!ready) return <><div className="head"><h1>문서</h1></div><div className="empty mu">불러오고 있어요.</div></>;
-  if (!sample) return <div className="nar"><div className="head"><h1>문서</h1></div><div className="empty"><h3>아직 보낸 계약서가 없어요</h3><p className="mu">계약서를 보내면 누가 서명했는지 여기에서 볼 수 있어요.</p></div></div>;
+  if (!sample) return <div className="nar"><div className="head"><h1>문서</h1></div><div className="card tc"><Photo name="done" alt="휴대폰을 보며 기뻐하는 사람" soon /><div><h3>아직 보낸 계약서가 없어요</h3><p className="mu">계약서를 보내면 누가 서명했는지 여기에서 볼 수 있어요.</p></div></div></div>;
   return <div className={open ? "md open" : "md"}>
     <div className="list"><div className="head"><h1>문서</h1><span className="tag t-in">예시</span></div><div className="stack">
       <input className="in" type="search" placeholder="문서 이름이나 상대 이름" aria-label="문서 찾기" value={q} onChange={(e) => setQ(e.target.value)} />

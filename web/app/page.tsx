@@ -1,7 +1,7 @@
 "use client";
 import { useState } from "react";
 import Link from "next/link";
-import { Orb, Photo } from "@/components/art";
+import { Photo } from "@/components/art";
 import { DocCard } from "@/components/DocCard";
 import { Icon, type IconName } from "@/components/icons";
 import { TemplateCards } from "@/components/TemplateCards";
@@ -9,7 +9,7 @@ import { useAccount } from "@/lib/account";
 import { dayText, daysLeft, koreaTime, turn, type Doc } from "@/lib/doc";
 import { useDocs } from "@/lib/docs";
 
-const Hello = ({ children, text, go }: { children: React.ReactNode; text: string; go?: [string, string] }) => <section className="hi"><div><h1>안녕하세요!<br />{children}</h1><p className="mu">{text}</p></div><div className="orb"><Photo name="hello" alt="휴대폰을 함께 보며 웃는 두 사람" fallback={<Orb />} /></div>{go && <Link className="btn" href={go[0]}>{go[1]}</Link>}</section>;
+const Hello = ({ children, text, go }: { children: React.ReactNode; text: string; go?: [string, string] }) => <section className="hi"><div><h1>안녕하세요!<br />{children}</h1><p className="mu">{text}</p></div><div className="orb"><Photo name="hello" alt="휴대폰을 함께 보며 웃는 두 사람" soon /></div>{go && <Link className="btn" href={go[0]}>{go[1]}</Link>}</section>;
 
 function Week({ docs }: { docs: Doc[] }) {
   const days = [...Array(7)].map((_, i) => ({ i, at: koreaTime(i, 12), list: docs.filter((d) => daysLeft(d.due) === i) }));
@@ -27,7 +27,7 @@ export default function Home() {
   if (!sample) { const p = a.profile; return <div className="secs">
     <Hello text={p.company && p.signature ? "보낼 준비를 마쳤어요." : "먼저 두 가지만 준비해 주세요."} go={["/my", p.company && p.signature ? "내 정보 보기" : "보낼 준비하기"]}><em>{p.name ? `${p.name} 님` : "반가워요"}</em><br />어서 오세요</Hello>
     <section className="sec"><h2>보낼 준비</h2><div className="g2"><Todo icon="my" title="이름과 회사 적기" text="상대에게 누가 보냈는지 보여요" href="/my" done={!!p.company} /><Todo icon="pen" title="내 서명 만들기" text="한 번 만들면 계속 쓸 수 있어요" href="/my" done={!!p.signature} /></div></section>
-    <section className="sec"><h2>내 계약서</h2><div className="empty mu">아직 보낸 계약서가 없어요.</div></section>
+    <section className="sec"><h2>내 계약서</h2><div className="card tc wide"><Photo name="done" alt="휴대폰을 보며 기뻐하는 사람" /><div><h3>아직 보낸 계약서가 없어요</h3><p className="mu">계약서를 보내면 누가 서명했는지 여기에서 볼 수 있어요.</p></div></div></section>
   </div>; }
   const going = docs.filter((d) => d.status === "going").sort((x, y) => +x.due - +y.due), mine = going.filter((d) => turn(d)[0]?.me), wait = going.filter((d) => !turn(d)[0]?.me), stopped = docs.filter((d) => d.status === "declined" || d.status === "expired");
   return <div className="secs">
