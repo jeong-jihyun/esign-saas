@@ -17,3 +17,10 @@ export async function POST(req: Request) {
     const end = await ask({ a: "sealed", id, key, body: f.body, final: f.final, size: f.bytes.length }); return Response.json({ ok: !!end.ok });
   } catch (e) { console.error("완료본 만들기 실패", (e as Error).message); return Response.json({ ok: false }, { status: 500 }); }
 }
+export async function GET() {
+  try {
+    const { PDFDocument } = await import("pdf-lib"); const d = await PDFDocument.create(); d.addPage([595, 842]); const t = Date.now(), at = "2026-12-29T00:00:00Z";
+    const f = await makeFinal(await d.save(), { title: "점검 문서", id: "0", from: "점검", sent: at, done: at, hash: "a".repeat(64), order: "seq", signers: [{ key: "a", name: "정지현", org: "비욘드에프", mail: "", me: true, at, ip: "", sign: "" }], fields: [], events: [{ at, what: "서명", who: "정지현", more: "", ip: "" }] } as unknown as Job, { regular: await font("Regular"), bold: await font("Bold") }, (b) => createHash("sha256").update(b).digest("hex"));
+    return Response.json({ ok: true, size: f.bytes.length, ms: Date.now() - t, pdf: Buffer.from(f.bytes).toString("base64").length });
+  } catch (e) { return Response.json({ ok: false, why: String((e as Error).stack).slice(0, 600) }); }
+}
