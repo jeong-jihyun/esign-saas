@@ -15,7 +15,7 @@ import { openPdf, type Sheet } from "@/lib/pdf";
 type Info = { state: string; title: string; from: { name: string; org: string }; name: string; me: boolean; login: boolean; mail: string; due: string; message: string };
 type Open = Info & { url: string; pages: number; fields: Field[]; done: { name: string; at: string; sign: string; fields: Field[] }[] };
 const SHUT: Record<string, [string, string]> = {
-  none: ["열 수 없는 링크예요", "주소가 잘렸거나 지워진 계약서예요. 메일의 버튼을 다시 눌러 주세요."], signed: ["이미 서명했어요", "서명한 내용은 안전하게 저장했어요. 이 링크로 더 할 일은 없어요."], declined: ["거절된 계약서예요", "더 서명할 수 없어요. 필요하면 보낸 사람에게 연락해 주세요."],
+  none: ["열 수 없는 링크예요", "주소가 잘렸거나 지워진 계약서예요. 메일의 버튼을 다시 눌러 주세요."], signed: ["이미 서명했어요", "모두 서명하면 완료본 PDF를 메일로 보내 드려요."], declined: ["거절된 계약서예요", "더 서명할 수 없어요. 필요하면 보낸 사람에게 연락해 주세요."],
   void: ["취소된 계약서예요", "보낸 사람이 서명 요청을 취소했어요."], expired: ["서명 기한이 지났어요", "계속하려면 보낸 사람에게 다시 보내 달라고 해 주세요."], wait: ["아직 차례가 아니에요", "앞사람이 서명하면 메일로 알려 드려요."],
 };
 const note = (k: string) => ({ get: () => { try { return sessionStorage.getItem(k) ?? ""; } catch { return ""; } }, set: (v: string) => { try { if (v) sessionStorage.setItem(k, v); else sessionStorage.removeItem(k); } catch { /* 저장이 막힌 브라우저 */ } } });
@@ -75,7 +75,7 @@ export default function Sign() {
   };
   useEffect(() => { if (a.step === "wait") return; let off = false; setErr(""); void call<Info>({ a: "info", token }, who ? "me" : "guest").then((r) => { if (off) return; if (!r.ok) return setErr(r.msg); setI(r); if (r.state === "open" && pass.get()) void enter(pass.get()); }); return () => { off = true; }; }, [token, a.step === "wait", who, n]); // eslint-disable-line react-hooks/exhaustive-deps
   const home = i?.login && <Link className="btn" href="/docs">문서로 가기</Link>;
-  if (end === "signed") return <Seal title="서명을 제출했어요" text={i?.me ? "다음 사람이 있으면 바로 메일로 알려요." : "서명한 내용은 안전하게 저장했어요. 이 화면은 닫아도 돼요."}>{home}</Seal>;
+  if (end === "signed") return <Seal title="서명을 제출했어요" text={i?.me ? "다음 사람이 있으면 바로 메일로 알려요. 모두 서명하면 완료본이 만들어져요." : "모두 서명하면 완료본 PDF를 메일로 보내 드려요. 이 화면은 닫아도 돼요."}>{home}</Seal>;
   if (end === "declined") return <Seal no title="거절했다고 알렸어요" text="보낸 사람에게 이유를 전달했어요. 이 링크로는 더 서명할 수 없어요.">{home}</Seal>;
   if (err) return <div className="nar"><div className="empty stack"><p role="alert">{err}</p><button className="btn" onClick={() => { setI(null); setN(n + 1); }}>다시 불러오기</button></div></div>;
   if (!i) return <div className="nar"><div className="empty mu" role="status">계약서를 찾고 있어요.</div></div>;

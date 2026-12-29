@@ -6,13 +6,16 @@ import { MAX } from "./draft";
 const tool = () => import("pdfjs-dist/legacy/build/pdf.mjs").then((m) => { m.GlobalWorkerOptions.workerSrc = "/pdfjs/pdf.worker.min.mjs"; return m; });
 export type Sheet = { doc: PDFDocumentProxy; pages: number; ratios: number[] };
 export class PdfError extends Error {}
-export async function openPdf(bytes: Uint8Array): Promise<Sheet> {
+export async function openPdf(bytes: Uint8Array, check = false): Promise<Sheet> {
   if (!new TextDecoder("latin1").decode(bytes.subarray(0, 1024)).includes("%PDF-")) throw new PdfError("PDF 파일이 아니에요. 한글이나 워드에서 'PDF로 저장'한 파일을 올려 주세요");
   const m = await tool().catch(() => { throw new PdfError("PDF 도구를 불러오지 못했어요. 인터넷 연결을 확인해 주세요"); });
   let doc: PDFDocumentProxy;
   try { doc = await m.getDocument({ data: bytes.slice(), cMapUrl: "/pdfjs/cmaps/", cMapPacked: true, standardFontDataUrl: "/pdfjs/standard_fonts/", wasmUrl: "/pdfjs/wasm/", iccUrl: "/pdfjs/iccs/" }).promise; }
   catch (e) { throw new PdfError((e as Error).name === "PasswordException" ? "비밀번호가 걸린 PDF예요. 비밀번호를 풀고 다시 올려 주세요" : "파일이 손상되어 열 수 없어요. PDF를 다시 저장해서 올려 주세요"); }
   if (doc.numPages > MAX.pages) { void doc.loadingTask.destroy(); throw new PdfError(`${MAX.pages}쪽까지 올릴 수 있어요. 이 파일은 ${doc.numPages}쪽이에요`); }
+  // 완료본을 만들 때 쓰는 도구로도 열리는지 미리 본다. 모두 서명한 뒤에 못 합치면 큰일이다
+  const locked = !check ? "" : await import("pdf-lib").then(async (l) => { try { await l.PDFDocument.load(bytes, { updateMetadata: false }); return ""; } catch (e) { return /encrypt/i.test((e as Error).message) ? "편집이 잠긴 PDF예요. 파일을 열어 '인쇄 → PDF로 저장'한 새 파일을 올려 주세요" : "서명을 합칠 수 없는 형식이에요. 파일을 열어 '인쇄 → PDF로 저장'한 새 파일을 올려 주세요"; } }, () => "PDF 도구를 불러오지 못했어요. 인터넷 연결을 확인해 주세요");
+  if (locked) { void doc.loadingTask.destroy(); throw new PdfError(locked); }
   const ratios: number[] = [];
   for (let i = 1; i <= doc.numPages; i++) { const v = (await doc.getPage(i)).getViewport({ scale: 1 }); ratios.push(v.height / v.width); }
   return { doc, pages: doc.numPages, ratios };

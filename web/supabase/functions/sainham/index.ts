@@ -3,7 +3,7 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
 import nodemailer from "npm:nodemailer@7";
 
-const SITE = "https://sainham.vercel.app", env = (k: string) => Deno.env.get(k) ?? "";
+const SITE = "https://sainham.vercel.app", MAKER = SITE, env = (k: string) => Deno.env.get(k) ?? "";
 const KEY = (() => { try { return JSON.parse(env("SUPABASE_SECRET_KEYS")).default || env("SUPABASE_SERVICE_ROLE_KEY"); } catch { return env("SUPABASE_SERVICE_ROLE_KEY"); } })();
 const db = createClient(env("SUPABASE_URL"), KEY, { auth: { persistSession: false, autoRefreshToken: false } });
 // deno-lint-ignore no-explicit-any
@@ -27,7 +27,16 @@ async function mail(m: Mail): Promise<boolean> {
   for (let i = 0; i < 2; i++) try { await box.sendMail({ from: { name: "사인함", address: env("GMAIL_USER").trim() }, to: m.to, replyTo: m.replyTo || undefined, subject: line(m.subject), text, html }); return true; } catch (e) { console.error("메일 실패", (e as Row).code ?? "", (e as Row).responseCode ?? ""); if ((e as Row).responseCode >= 500) break; }
   return false;
 }
-const ownerMail = async (d: Row) => (await db.auth.admin.getUserById(d.owner)).data.user?.email ?? "";
+const ownerMail = async (d: Row): Promise<string> => (await db.auth.admin.getUserById(d.owner)).data.user?.email || (d.signers as Row[]).find((x) => x.me)?.email || "";
+/** 완료본 만들기를 맡긴다. PDF를 합치는 일은 Vercel(/api/seal)이 하고, 한 번만 쓰는 열쇠로 자료를 주고받는다 */
+async function seal(id: string): Promise<string> {
+  const key = rand(), r = must(await db.rpc("sign_seal_start", { p_doc: id, p_key: await sha(key) })); if (r !== "ok") return r;
+  const x = await fetch(`${MAKER}/api/seal`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ id, key }) }).then((y) => y.json()).catch(() => null);
+  if (!x?.ok) { console.error("완료본 만들기 실패"); await db.from("sign_docs").update({ seal_at: null }).eq("id", id).is("sealed_at", null); return "fail"; } return "ok";
+}
+const later = (p: Promise<unknown>) => { const q = p.catch((e) => console.error("뒤에서 하던 일 실패", (e as Row)?.message ?? "")); (globalThis as Row).EdgeRuntime?.waitUntil(q); };
+const give = async (d: Row, c: Row) => { const ok = await mail({ to: c.email, subject: `[사인함] 완료본이 도착했어요: ${line(d.title)}`, head: "모두 서명해서 계약이 완료됐어요", rows: [["문서", line(d.title)], ["보낸 사람", line([d.from_org, d.from_name].filter(Boolean).join(" "))], ["내려받기", `${day(c.until)}까지`]], button: ["완료본 PDF 받기", `${SITE}/d/${c.token}`], foot: "서명과 감사 기록이 들어 있는 완료본이에요. 기간이 지나면 이 링크로 받을 수 없으니 지금 저장해 두세요. 이 메일을 다른 사람에게 전하면 그 사람도 완료본을 볼 수 있어요." }); must(await db.from("sign_copies").update({ mail_ok: ok, mailed_at: new Date().toISOString() }).eq("id", c.id).select("id")); return ok; };
+const pdfUrl = async (d: Row) => must(await db.storage.from("sign-docs").createSignedUrl(d.final_path, 120, { download: `${line(d.title).replace(/[\\/:*?"<>|]/g, " ")} 완료본.pdf` })).signedUrl;
 /** 서명 요청 메일. 보낸 결과를 서명자에 적는다 */
 async function ask(d: Row, s: Row, again = false) {
   if (s.me) return true;
@@ -47,6 +56,27 @@ Deno.serve(async (req) => {
     const q: Row = await req.json().catch(() => ({})), ip = (req.headers.get("x-forwarded-for") ?? "").split(",")[0].trim(), ua = req.headers.get("user-agent") ?? "", log = { p_ip: ip, p_ua: ua };
     const jwt = (req.headers.get("authorization") ?? "").replace(/^Bearer /i, ""), user = async () => (jwt.split(".").length === 3 ? (await db.auth.getUser(jwt)).data.user : null);
 
+    // 완료본을 만드는 쪽(Vercel). 열쇠가 맞을 때만
+    if (q.a === "job" || q.a === "sealed") {
+      if (!/^[0-9a-f-]{36}$/.test(q.id ?? "") || !/^[0-9a-f]{48}$/.test(q.key ?? "")) throw new Say("잘못된 요청이에요");
+      const d: Row = must(await db.from("sign_docs").select("*").eq("id", q.id).eq("seal_key", await sha(q.key)).is("sealed_at", null).maybeSingle()); if (!d) throw new Say("잘못된 요청이에요");
+      const to = `${d.owner}/final-${d.id}.pdf`;
+      if (q.a === "job") {
+        const ss: Row[] = must(await db.from("sign_signers").select("*").eq("doc", d.id).order("no")), ev: Row[] = must(await db.from("sign_events").select("*").eq("doc", d.id).order("id")), up = must(await db.storage.from("sign-docs").createSignedUploadUrl(to, { upsert: true }));
+        const head = (s: Row) => ev.find((e) => e.what === "서명" && e.who === s.name && +new Date(e.at) === +new Date(s.step_at))?.ip_head ?? "";
+        return out({ ok: true, url: must(await db.storage.from("sign-docs").createSignedUrl(d.file_path, 120)).signedUrl, upload: up.signedUrl, job: { title: line(d.title), id: d.id, from: line([d.from_org, d.from_name].filter(Boolean).join(" ")), sent: d.sent_at, done: d.ended_at, hash: d.file_hash, order: d.ord, fields: d.fields, signers: ss.map((s) => ({ key: s.key, name: s.name, org: s.org, mail: s.me ? "" : mask(s.email), me: s.me, at: s.step_at, ip: head(s), sign: s.signature })), events: ev.map((e) => ({ at: e.at, what: e.what, who: e.who, more: e.more, ip: e.ip_head })) } });
+      }
+      const f = await db.storage.from("sign-docs").download(to), bytes = f.data && await f.data.arrayBuffer(); if (!bytes || await sha(bytes) !== q.final || !/^[0-9a-f]{64}$/.test(q.body ?? "")) throw new Say("완료본이 맞지 않아요");
+      if (must(await db.rpc("sign_seal_end", { p_doc: d.id, p_key: await sha(q.key), p_path: to, p_size: bytes.byteLength, p_body: q.body, p_final: q.final, p_owner_mail: await ownerMail(d) })) !== "ok") throw new Say("잘못된 요청이에요");
+      const cs: Row[] = must(await db.from("sign_copies").select("*").eq("doc", d.id)); later(Promise.all(cs.map((c) => give(d, c)))); return out({ ok: true });
+    }
+    // 완료본 내려받기 링크(30일)
+    if (typeof q.copy === "string") {
+      const c: Row = /^[0-9a-f]{48}$/.test(q.copy) ? must(await db.from("sign_copies").select("*,sign_docs(*)").eq("token", q.copy).maybeSingle()) : null; if (!c) return out({ ok: true, state: "none" });
+      const d = c.sign_docs, base = { ok: true, state: new Date(c.until) < new Date() ? "old" : "open", title: d.title, from: { name: d.from_name, org: d.from_org }, until: c.until, size: d.final_size };
+      if (q.a === "get" && base.state === "open") { if (!c.got_at) { await db.from("sign_copies").update({ got_at: new Date().toISOString() }).eq("id", c.id); await db.rpc("sign_log", { p_doc: d.id, p_what: "완료본 받음", p_who: c.name, p_more: "", ...log }); } return out({ ...base, url: await pdfUrl(d) }); }
+      return out(base);
+    }
     // 링크를 받은 사람
     if (typeof q.token === "string") {
       if (!/^[0-9a-f]{48}$/.test(q.token)) return out({ ok: true, state: "none" });
@@ -90,7 +120,7 @@ Deno.serve(async (req) => {
         if (q.read !== true || need.some((id: string) => !(q.checks ?? []).includes(id))) throw new Say("끝까지 읽고 모든 칸을 채워 주세요");
         const r: Row = must(await db.rpc("sign_finish", { p_signer: s.id, p_signature: sign, ...log })); if (r.r !== "ok") throw new Say(CLOSED);
         if (r.next) await ask(d, must(await db.from("sign_signers").select("*").eq("id", r.next).single()));
-        if (r.done) await mail({ to: await ownerMail(d), subject: `[사인함] 모두 서명했어요: ${line(d.title)}`, head: "모두 서명해서 계약이 완료됐어요", rows: [["문서", line(d.title)]], button: ["문서 보기", `${SITE}/docs?id=${d.id}`] });
+        if (r.done) later(seal(d.id));
         return out({ ok: true, done: r.done });
       }
       throw new Say("잘못된 요청이에요");
@@ -128,9 +158,15 @@ Deno.serve(async (req) => {
       const to = (await people()).filter((x) => !x.me && ["sent", "viewed"].includes(x.step)); if (must(await db.rpc("sign_void", { p_doc: d.id, p_owner: me.id, ...log })) !== "ok") throw new Say("이미 끝난 계약서예요");
       await Promise.all(to.map((x) => mail({ to: x.email, subject: `[사인함] 서명 요청이 취소됐어요: ${line(d.title)}`, head: "서명 요청이 취소됐어요", rows: [["문서", line(d.title)], ["보낸 사람", line([d.from_org, d.from_name].filter(Boolean).join(" "))]], foot: "받은 링크로는 더 서명할 수 없어요." }))); return out({ ok: true });
     }
+    if (q.a === "seal") { const r = d.sealed_at ? "sealed" : await seal(d.id); if (r === "fail" || r === "state") throw new Say("완료본을 만들지 못했어요. 잠시 뒤 다시 눌러 주세요"); return out({ ok: true, state: r }); }
+    if (q.a === "final") { if (!d.sealed_at) throw new Say("완료본을 아직 만들고 있어요"); return out({ ok: true, url: await pdfUrl(d) }); }
+    if (q.a === "copies") {
+      if (!d.sealed_at) throw new Say("완료본을 아직 만들고 있어요"); const cs: Row[] = must(await db.from("sign_copies").select("*").eq("doc", d.id)), wait = Math.max(0, ...cs.filter((c) => c.mail_ok).map((c) => 600 - (Date.now() - +new Date(c.mailed_at)) / 1000)); if (wait > 0) throw new Say(`방금 보냈어요. ${Math.ceil(wait / 60)}분 뒤에 다시 보낼 수 있어요`);
+      const until = new Date(Date.now() + 30 * 864e5).toISOString(), sent = await Promise.all(cs.map(async (c) => { await db.from("sign_copies").update({ until }).eq("id", c.id); return await give(d, { ...c, until }); })), bad = cs.filter((_, i) => !sent[i]).map((c) => c.name); if (bad.length) throw new Say(`${bad.join(", ")} 님에게 메일을 보내지 못했어요. 메일 주소를 확인해 주세요`); return out({ ok: true });
+    }
     if (q.a === "drop") {
       if (open) throw new Say("서명 중인 계약서는 먼저 보내기를 취소해 주세요");
-      must(await db.from("sign_docs").delete().eq("id", d.id).select("id")); await db.storage.from("sign-docs").remove([d.file_path]); return out({ ok: true });
+      must(await db.from("sign_docs").delete().eq("id", d.id).select("id")); await db.storage.from("sign-docs").remove([d.file_path, d.final_path].filter(Boolean)); return out({ ok: true });
     }
     throw new Say("잘못된 요청이에요");
   } catch (e) {

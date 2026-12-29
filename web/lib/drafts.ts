@@ -4,7 +4,7 @@ import { eraseMine, sb, useAccount } from "./account";
 import { call } from "./api";
 import { newId, type Draft, type Row } from "./draft";
 /** 내 계약서. 작성 중인 것은 여기서 고치고, 보낸 것은 서버(lib/api.ts)만 바꾼다. 표는 sign_docs, 원본 파일은 비공개 저장소 sign-docs/<내 번호>/ */
-const COLS = "id,title,file_name,file_path,file_size,file_hash,pages,ord,cc,days,message,remind,signers,fields,updated_at", MORE = ",status,from_name,due_at,ended_at,why,sign_signers(id,no,me,name,org,email,step,step_at,mail_ok),sign_events(id,at,what,who,more,ip_head)", BOX = "sign-docs";
+const COLS = "id,title,file_name,file_path,file_size,file_hash,pages,ord,cc,days,message,remind,signers,fields,updated_at", MORE = ",status,from_name,due_at,ended_at,why,body_hash,final_hash,sealed_at,sign_copies(name,email,mail_ok,got_at),sign_signers(id,no,me,name,org,email,step,step_at,mail_ok),sign_events(id,at,what,who,more,ip_head)", BOX = "sign-docs";
 type State = { who: string; list: Row[] | null; fail: boolean };
 const NONE: State = { who: "", list: null, fail: false };
 let now = NONE, when = 0; const subs = new Set<() => void>();
@@ -23,7 +23,7 @@ export function useDrafts() {
 }
 const FULL = "보관할 수 있는 계약서 수를 다 썼어요. 문서에서 안 쓰는 것을 지워 주세요", NET = "저장하지 못했어요. 인터넷 연결을 확인해 주세요";
 const why = (e: { message?: string }) => /row-level security/i.test(e.message ?? "") ? FULL : NET;
-const BLANK = { status: "draft" as const, from_name: "", due_at: null, ended_at: null, why: "", sign_signers: [], sign_events: [] };
+const BLANK = { status: "draft" as const, from_name: "", due_at: null, ended_at: null, why: "", body_hash: null, final_hash: null, sealed_at: null, sign_copies: [], sign_signers: [], sign_events: [] };
 const only = (d: Draft) => Object.fromEntries(COLS.split(",").map((k) => [k, d[k as keyof Draft]])) as Draft;
 /** 새 파일이 있으면 먼저 올리고, 문서를 저장한 뒤 예전 파일을 지운다. 실패하면 이유를 돌려준다. */
 export async function saveDraft(d: Draft, file?: Uint8Array): Promise<{ d: Draft; err: string }> {

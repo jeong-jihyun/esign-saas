@@ -15,13 +15,16 @@
     "prebuild": "node scripts/copy-pdfjs.mjs"
   },
   "dependencies": {
+    "@pdf-lib/fontkit": "^1.1.1",
     "@supabase/supabase-js": "^2.121.0",
     "next": "^16.5.3",
+    "pdf-lib": "^1.17.1",
     "pdfjs-dist": "^6.5.438",
     "perfect-freehand": "^1.2.3",
     "pretendard": "^1.3.9",
     "react": "^19.3.1",
-    "react-dom": "^19.3.1"
+    "react-dom": "^19.3.1",
+    "subset-font": "^2.10.0"
   },
   "devDependencies": {
     "@types/node": "^26.6.12",

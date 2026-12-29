@@ -3,8 +3,8 @@ import { useSyncExternalStore } from "react";
 import type { SupabaseClient, User } from "@supabase/supabase-js";
 
 // 공용 Supabase(다른 프로젝트와 로그인을 함께 쓴다). 공개 키는 화면에 드러나도 되는 값이고, 내 것만 보이게 막는 일은 DB 규칙(RLS)이 한다.
-export const URL_ = process.env.NEXT_PUBLIC_SUPABASE_URL || "https://vvnbwfkmjaxgwjfrrbvk.supabase.co";
-export const KEY = process.env.NEXT_PUBLIC_SUPABASE_KEY || "sb_publishable_euxWhCbSijGQmKVjqc5imQ_sxpbcxJ_";
+import { KEY, URL_ } from "./config";
+export { KEY, URL_ };
 const AUTH = "sainham.auth";
 
 export type Profile = { name: string; company: string; signature: string | null };

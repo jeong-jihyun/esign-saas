@@ -38,7 +38,7 @@ function Wizard({ first }: { first: Draft }) {
     if (size > MAX.size) return setErr({ file: `20MB까지 올릴 수 있어요. 이 파일은 ${sizeText(size)}예요` });
     setBusy("읽는 중"); setErr({});
     try {
-      const b = new Uint8Array(await get()), s = await openPdf(b), had = d.fields.filter((f) => f.p >= s.pages).length; if (sheet) void sheet.doc.loadingTask.destroy();
+      const b = new Uint8Array(await get()), s = await openPdf(b, true), had = d.fields.filter((f) => f.p >= s.pages).length; if (sheet) void sheet.doc.loadingTask.destroy();
       setSheet(s); setFile(b); setLost(false); set((v) => ({ ...v, file_name: name.slice(-200), file_size: b.length, pages: s.pages, title: v.title || name.replace(/\.pdf$/i, "").slice(0, 100), fields: v.fields.filter((f) => f.p < s.pages) }));
       if (d.fields.length) toast(had ? `없어진 쪽의 칸 ${had}개를 뺐어요. 남은 칸 자리를 확인해 주세요` : "파일을 바꿨어요. 서명 칸 자리를 확인해 주세요");
     } catch (e) { setErr({ file: e instanceof PdfError ? e.message : "파일을 읽지 못했어요. 다시 골라 주세요" }); }
@@ -70,7 +70,7 @@ function Wizard({ first }: { first: Draft }) {
     {step === 1 && <div className="stack">
       {d.signers.map((x, i) => <div className="card stack" key={x.key} style={{ "--c": COLORS[i] } as React.CSSProperties}><div className="row btw"><div className="row"><span className="num1">{i + 1}</span><h2>{x.me ? "나" : "상대"}</h2></div>
         <div className="row" style={{ gap: 4 }}>{i > 0 && <button className="btn sm b3 up" onClick={() => set((v) => { const s = [...v.signers]; [s[i - 1], s[i]] = [s[i], s[i - 1]]; return { ...v, signers: s }; })}>위로</button>}{(x.me ? d.signers.length > 1 : d.signers.filter((y) => !y.me).length > 1) && <button className="btn sm b3" onClick={() => set((v) => dropPerson(v, x.key))}>{x.me ? "나는 빼기" : "빼기"}</button>}</div></div>
-        {x.me ? <><p {...bad("n" + i)} tabIndex={-1}><b>{x.name || "이름 없음"}</b> <span className="mu s">{x.org}</span></p>{er("n" + i)}{(!x.name || !x.org) && <Link className="btn b2" href="/my">마이에서 이름과 회사 적기</Link>}</>
+        {x.me ? <><p {...bad("n" + i)} tabIndex={-1}><b>{x.name || "이름 없음"}</b> <span className="mu s">{x.org}</span></p>{er("n" + i)}{(!x.name || !x.org) && <Link className="btn b2" href="/my">마이에서 이름과 회사 적기</Link>}{!me?.email && <div className="f"><label htmlFor={"e" + i}>완료본 받을 내 메일 (선택)</label><input className="in" {...bad("e" + i)} type="email" inputMode="email" autoCapitalize="none" maxLength={200} value={x.email} onChange={(e) => who(x.key, { email: e.target.value })} />{er("e" + i)}</div>}</>
           : <><div className="f"><label htmlFor={"n" + i}>이름</label><input className="in" {...bad("n" + i)} maxLength={30} autoComplete="off" value={x.name} onChange={(e) => who(x.key, { name: e.target.value })} />{er("n" + i)}</div><div className="f"><label htmlFor={"o" + i}>회사 (없으면 비워 두세요)</label><input className="in" id={"o" + i} maxLength={60} autoComplete="off" value={x.org} onChange={(e) => who(x.key, { org: e.target.value })} /></div><div className="f"><label htmlFor={"e" + i}>메일</label><input className="in" {...bad("e" + i)} type="email" inputMode="email" autoCapitalize="none" maxLength={200} autoComplete="off" placeholder="name@company.com" value={x.email} onChange={(e) => who(x.key, { email: e.target.value })} />{er("e" + i)}</div></>}</div>)}
       {d.signers.length < MAX.people && <button className="btn b2" onClick={() => set((v) => ({ ...v, signers: [...v.signers, person()] }))}>서명자 더하기</button>}
       {!d.signers.some((x) => x.me) && d.signers.length < MAX.people && <button className="btn b2" onClick={() => set((v) => ({ ...v, signers: [person({ me: true, name: profile.name, org: profile.company, email: me?.email ?? "" }), ...v.signers] }))}>나도 서명하기</button>}
@@ -98,7 +98,7 @@ function Send() {
   if (id && !found) return <div className="nar">{Top}<div className="empty stack"><p>찾는 계약서가 없어요. 지웠거나 이미 보낸 계약서예요.</p><Link className="btn" href="/docs">문서로 가기</Link></div></div>;
   if (!id && (!made.current || before.current)) made.current = blank(mine);
   before.current = id;
-  const first = id && id !== made.current?.id ? { ...found!, signers: found!.signers.map((x) => (x.me ? { ...x, ...mine } : x)) } : made.current!;
+  const first = id && id !== made.current?.id ? { ...found!, signers: found!.signers.map((x) => (x.me ? { ...x, ...mine, email: mine.email || x.email } : x)) } : made.current!;
   return <Wizard key={first.id} first={first} />;
 }
 export default function PageSend() { return <Suspense><Send /></Suspense>; }

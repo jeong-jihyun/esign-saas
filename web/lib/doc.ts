@@ -3,7 +3,7 @@ export type SignerStep = "wait" | "sent" | "viewed" | "signed" | "declined";
 export type Signer = { id?: string; mailOk?: boolean | null; name: string; org: string; me?: boolean; step: SignerStep; at?: Date };
 export type Status = "draft" | "going" | "done" | "declined" | "expired" | "void";
 export type Log = { what: string; who: string; at: Date; more?: string };
-export type Doc = { id: string; title: string; order: "seq" | "all"; status: Status; due: Date; cc: string; why?: string; note?: string; signers: Signer[]; log: Log[] };
+export type Doc = { id: string; title: string; order: "seq" | "all"; status: Status; due: Date; cc: string; why?: string; note?: string; final?: { file: string; body: string; final: string; copies: { name: string; email: string; ok: boolean | null; got: boolean }[] }; signers: Signer[]; log: Log[] };
 
 const ZONE = "Asia/Seoul";
 /** 한국 날짜로 며칠째인지. 보는 기기의 시간대와 상관없이 같다. */

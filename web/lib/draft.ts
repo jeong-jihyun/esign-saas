@@ -55,6 +55,7 @@ export function gaps(d: Draft, step: number): Record<string, string> {
       if (!x.me) { if (!mailOk(m)) e["e" + i] = m ? "메일 주소를 다시 확인해 주세요" : "서명 링크를 받을 메일을 적어 주세요"; else if (seen.has(m)) e["e" + i] = "다른 서명자와 메일이 같아요. 사람마다 다른 메일을 적어 주세요"; }
       if (m) seen.add(m);
     });
+    d.signers.forEach((x, i) => { if (x.me && x.email.trim() && !mailOk(x.email)) e["e" + i] = "메일 주소를 다시 확인해 주세요"; });
     if (d.cc.trim() && !mailOk(d.cc)) e.cc = "메일 주소를 다시 확인해 주세요";
   }
   if (step === 2) { const no = unsigned(d.signers, d.fields); if (no.length) e.fields = `${no.map((x) => label(d.signers, x)).join(", ")} 님의 서명 칸이 없어요. 하나 이상 놓아 주세요.`; }
@@ -66,11 +67,11 @@ export const resume = (d: Draft) => [0, 1, 2].find((i) => Object.keys(gaps(d, i)
 export const dropPerson = (d: Draft, key: string): Draft => ({ ...d, signers: d.signers.filter((x) => x.key !== key), fields: d.fields.filter((f) => f.s !== key) });
 export const sizeText = (n: number) => n < 1024 * 1024 ? `${Math.max(1, Math.round(n / 1024))}KB` : `${(n / 1024 / 1024).toFixed(1)}MB`;
 /** DB 한 줄. 보낸 뒤에는 서명자와 감사 기록이 붙는다 */
-export type Row = Draft & { status: "draft" | "going" | "done" | "declined" | "void"; from_name: string; due_at: string | null; ended_at: string | null; why: string; sign_signers: { id: string; no: number; me: boolean; name: string; org: string; email: string; step: Signer["step"]; step_at: string | null; mail_ok: boolean | null }[]; sign_events: { id: number; at: string; what: string; who: string; more: string; ip_head: string }[] };
+export type Row = Draft & { status: "draft" | "going" | "done" | "declined" | "void"; from_name: string; due_at: string | null; ended_at: string | null; why: string; file_hash: string; body_hash: string | null; final_hash: string | null; sealed_at: string | null; sign_copies: { name: string; email: string; mail_ok: boolean | null; got_at: string | null }[]; sign_signers: { id: string; no: number; me: boolean; name: string; org: string; email: string; step: Signer["step"]; step_at: string | null; mail_ok: boolean | null }[]; sign_events: { id: number; at: string; what: string; who: string; more: string; ip_head: string }[] };
 /** 보낸 문서. 기한이 지났는데 끝나지 않았으면 만료로 본다 */
 export function toSent(d: Row, now = new Date()): Doc {
   const due = new Date(d.due_at ?? 0), late = d.status === "going" && due < now, log = [...d.sign_events].sort((a, b) => a.id - b.id).map((e) => ({ what: e.what, who: e.who, at: new Date(e.at), more: [e.more, e.ip_head && `IP ${e.ip_head}`].filter(Boolean).join(", ") || undefined }));
-  return { id: d.id, title: d.title, order: d.ord, status: late ? "expired" : (d.status as Doc["status"]), due, cc: d.cc, why: d.why || undefined, log: late ? [...log, { what: "만료", who: "시스템", at: due, more: undefined }] : log,
+  return { id: d.id, title: d.title, order: d.ord, final: d.sealed_at ? { file: d.file_hash, body: d.body_hash!, final: d.final_hash!, copies: d.sign_copies.map((c) => ({ name: c.name, email: c.email, ok: c.mail_ok, got: !!c.got_at })) } : undefined, status: late ? "expired" : (d.status as Doc["status"]), due, cc: d.cc, why: d.why || undefined, log: late ? [...log, { what: "만료", who: "시스템", at: due, more: undefined }] : log,
     signers: [...d.sign_signers].sort((a, b) => a.no - b.no).map((x) => ({ id: x.id, name: x.name, org: x.org, me: x.me, step: x.step, at: x.step_at ? new Date(x.step_at) : undefined, mailOk: x.mail_ok })) };
 }
 /** 작성 중인 문서를 목록에서 쓰는 모양 */

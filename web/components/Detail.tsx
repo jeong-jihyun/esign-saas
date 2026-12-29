@@ -6,6 +6,7 @@ import { call } from "@/lib/api";
 import { dayText, dueBadge, timeText, turn, type Doc, type Signer } from "@/lib/doc";
 import { copyDoc, dropSent, loadDrafts, useDrafts } from "@/lib/drafts";
 import { Tag } from "./DocCard";
+import { Final } from "./Final";
 import { Icon } from "./icons";
 import { Modal } from "./Modal";
 import { toast } from "./Shell";
@@ -26,6 +27,7 @@ export function Detail({ d, live }: { d: Doc; live: boolean }) {
     {d.why && <p className="note wa any" style={{ marginBottom: 18 }}><b>거절 이유</b><br />{d.why}</p>}
     <ol className="tl">{d.signers.map((x, i) => { const on = now.includes(x), c = x.step === "signed" ? "done" : x.step === "declined" ? "bad" : on ? "now" : ""; return <li key={i} className={c}><span className="pt">{c === "done" ? "✓" : c === "bad" ? "!" : i + 1}</span><h3>{x.name}{x.me && live ? "(나)" : ""} <span className="mu s">{x.org}</span></h3><p className={on && x.mailOk === false && x.step === "sent" ? "s err" : "s mu num"}>{step(x, on)}</p></li>; })}</ol>
     {live && mine && d.order === "seq" && d.signers.some((x) => x.step === "wait") && <p className="note wa" style={{ marginTop: 14 }}><b>아직 상대에게 메일이 가지 않았어요.</b><br />내가 먼저 서명하면 바로 다음 사람에게 메일이 가요.</p>}
+    {live && d.status === "done" && <Final d={d} />}
     <hr /><dl className="dl"><dt>서명 기한</dt><dd>{dayText(d.due)} 자정 전까지</dd><dt>서명 순서</dt><dd>{d.order === "seq" ? "순서대로" : "동시에"}</dd><dt>참조</dt><dd className="any">{d.cc || "없음"}</dd></dl>
     {err && <p className="err" role="alert" style={{ marginTop: 14 }}>{err}</p>}
     <div className="acts">
@@ -36,10 +38,9 @@ export function Detail({ d, live }: { d: Doc; live: boolean }) {
       <button className="btn b2" onClick={() => setOpen("log")}>감사 기록</button>
       {live && (d.status === "going" ? <button className="btn b3" onClick={() => setOpen("void")}>보내기 취소</button> : <button className="btn b3" onClick={() => setOpen("drop")}>지우기</button>)}
     </div>
-    {live && d.status === "done" && <p className="note" style={{ marginTop: 14 }}>완료본 PDF 받기는 다음 단계에서 열려요.</p>}
     {open === "log" && <Modal title="감사 기록" close={() => setOpen("")}><p className="s mu">언제 누가 무엇을 했는지 서비스가 기록한 내용이에요. 한국 시간 기준이에요.</p><table><tbody>{d.log.map((l, i) => <tr key={i}><td><b>{l.what}</b></td><td>{l.who}{l.more && <><br /><span className="s mu any">{l.more}</span></>}</td><td className="num s" style={{ textAlign: "right" }}>{timeText(l.at)}</td></tr>)}</tbody></table><form method="dialog"><button className="btn b2">닫기</button></form></Modal>}
     {open === "void" && <Modal title="보내기를 취소할까요?" close={() => setOpen("")}><p>받은 사람은 더 서명할 수 없고, 되돌릴 수 없어요. 링크를 받은 사람에게는 메일로 알려요.</p><button className="btn red" disabled={!!busy} onClick={() => void run("void", stop)}>{busy ? "취소하는 중" : "보내기 취소"}</button><button className="btn b2" onClick={() => setOpen("")}>그대로 두기</button></Modal>}
-    {open === "drop" && <Modal title="이 계약서를 지울까요?" close={() => setOpen("")}><p>계약서와 서명, 감사 기록이 모두 지워지고 되돌릴 수 없어요.{d.status === "done" && " 완료된 계약서는 나중에 증거로 필요할 수 있어요."}</p><button className="btn red" disabled={!!busy} onClick={() => void run("drop", drop)}>{busy ? "지우는 중" : "지우기"}</button><button className="btn b2" onClick={() => setOpen("")}>그대로 두기</button></Modal>}
+    {open === "drop" && <Modal title="이 계약서를 지울까요?" close={() => setOpen("")}><p>계약서와 완료본, 감사 기록이 모두 지워지고 되돌릴 수 없어요.{d.status === "done" && " 완료된 계약서는 나중에 증거로 필요할 수 있으니 완료본을 먼저 받아 두세요."}</p><button className="btn red" disabled={!!busy} onClick={() => void run("drop", drop)}>{busy ? "지우는 중" : "지우기"}</button><button className="btn b2" onClick={() => setOpen("")}>그대로 두기</button></Modal>}
     {url && <LinkBox url={url} title={d.title} close={() => setUrl("")} />}
   </>;
 }
