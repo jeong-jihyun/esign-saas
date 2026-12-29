@@ -36,3 +36,8 @@ declare d public.sign_docs; begin
 end $$;
 do $$ declare f text; begin foreach f in array array['sign_seal_start(uuid,text)','sign_seal_end(uuid,text,text,int,text,text,text)'] loop
   execute format('revoke all on function public.%s from public, anon, authenticated', f); execute format('grant execute on function public.%s to service_role', f); end loop; end $$;
+-- 한 번용 열쇠는 보낸 사람도 읽을 수 없다. 읽을 수 있으면 완료본을 다른 파일로 바꿔칠 수 있다
+do $$ declare c text; begin
+  select string_agg(quote_ident(column_name), ', ' order by ordinal_position) into c from information_schema.columns where table_schema = 'public' and table_name = 'sign_docs' and column_name <> 'seal_key';
+  revoke select on public.sign_docs from authenticated; execute format('grant select (%s) on public.sign_docs to authenticated', c);
+end $$;

@@ -21,6 +21,7 @@ do $$ declare o uuid := '00000000-0000-4000-8000-000000000001'; o2 uuid := '0000
   select count(*) into n from public.sign_docs where id=d; assert n=1; select count(*) into n from (select id,step from public.sign_signers) x; assert n=4; begin perform token from public.sign_signers; assert false,'token 노출'; exception when insufficient_privilege then null; end; begin perform signature from public.sign_signers; assert false; exception when insufficient_privilege then null; end; begin perform ip from public.sign_events; assert false; exception when insufficient_privilege then null; end;
   begin perform public.sign_void(d2,o,'',''); assert false,'함수 노출'; exception when insufficient_privilege then null; end;
   update public.sign_docs set title='x' where id=d; get diagnostics n=row_count; assert n=0,'보낸 뒤 고침'; delete from public.sign_docs where id=d; get diagnostics n=row_count; assert n=0; delete from storage.objects where bucket_id='sign-docs'; get diagnostics n=row_count; assert n=1,'보낸 파일 지움';
+  begin perform seal_key from public.sign_docs; assert false,'완료본 열쇠 노출'; exception when insufficient_privilege then null; end; begin perform token from public.sign_copies; assert false,'받기 링크 노출'; exception when insufficient_privilege then null; end;
   perform set_config('request.jwt.claims', json_build_object('sub',o2)::text, true); select count(*) into n from (select id from public.sign_signers) x; assert n=0; select count(*) into n from (select id from public.sign_events) x; assert n=0;
   reset role; raise notice '모두 통과'; end $$;
 rollback;
