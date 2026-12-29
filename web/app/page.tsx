@@ -15,7 +15,7 @@ function Week({ docs }: { docs: Doc[] }) {
   const days = [...Array(7)].map((_, i) => ({ i, at: koreaTime(i, 12), list: docs.filter((d) => daysLeft(d.due) === i) }));
   const [on, setOn] = useState(() => days.find((x) => x.list.length)?.i ?? 0), day = days[on];
   return <section className="sec"><h2>다가오는 기한</h2>
-    <div className="card"><div className="week">{days.map((x) => <button key={x.i} className={x.list.length ? "has" : ""} aria-pressed={x.i === on} aria-label={`${dayText(x.at)}, 기한 ${x.list.length}건`} onClick={() => setOn(x.i)}>{x.i ? new Intl.DateTimeFormat("ko-KR", { timeZone: "Asia/Seoul", weekday: "short" }).format(x.at) : "오늘"}<b className="num">{dayText(x.at).replace(/^.*월 |일$/g, "")}</b></button>)}</div></div>
+    <div className="card"><div className="week">{days.map((x) => <button key={x.i} className={x.list.length ? "has" : ""} aria-pressed={x.i === on} aria-label={`${x.i ? new Intl.DateTimeFormat("ko-KR", { timeZone: "Asia/Seoul", weekday: "short" }).format(x.at) : "오늘"} ${dayText(x.at).replace(/^.*월 |일$/g, "")}, ${dayText(x.at)}, 기한 ${x.list.length}건`} onClick={() => setOn(x.i)}>{x.i ? new Intl.DateTimeFormat("ko-KR", { timeZone: "Asia/Seoul", weekday: "short" }).format(x.at) : "오늘"}<b className="num">{dayText(x.at).replace(/^.*월 |일$/g, "")}</b></button>)}</div></div>
     {day.list.length ? <div className="g2">{day.list.map((d) => <DocCard key={d.id} d={d} />)}</div> : <p className="mu">{dayText(day.at)}에 끝나는 계약서는 없어요.</p>}
   </section>;
 }

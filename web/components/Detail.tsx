@@ -6,6 +6,7 @@ import { call } from "@/lib/api";
 import { DAYS } from "@/lib/draft";
 import { dayText, dueBadge, timeText, turn, type Doc, type Signer } from "@/lib/doc";
 import { copyDoc, dropSent, loadDrafts, useDrafts } from "@/lib/drafts";
+import { Contract, Thumb } from "./Contract";
 import { Tag } from "./DocCard";
 import { Final } from "./Final";
 import { Icon } from "./icons";
@@ -14,7 +15,7 @@ import { SaveTemplate } from "./SaveTemplate";
 import { toast } from "./Shell";
 /** 보낸 계약서 하나. 예시 문서(live 아님)에서는 감사 기록만 본다 */
 export function Detail({ d, live }: { d: Doc; live: boolean }) {
-  const router = useRouter(), { who } = useDrafts(), [open, setOpen] = useState<"" | "log" | "void" | "drop" | "more" | "tpl">(""), [days, setDays] = useState(7), [grown, setGrown] = useState(""), [url, setUrl] = useState(""), [busy, setBusy] = useState(""), [err, setErr] = useState("");
+  const router = useRouter(), { who, list } = useDrafts(), row = live ? list?.find((x) => x.id === d.id) : undefined, [open, setOpen] = useState<"" | "log" | "void" | "drop" | "more" | "tpl" | "see">(""), [days, setDays] = useState(7), [grown, setGrown] = useState(""), [url, setUrl] = useState(""), [busy, setBusy] = useState(""), [err, setErr] = useState("");
   const now = turn(d), due = dueBadge(d), others = now.filter((x) => !x.me), mine = now.find((x) => x.me), many = others.length > 1;
   const run = async (name: string, f: () => Promise<string>) => { setBusy(name); setErr(""); const bad = await f().catch(() => "잠시 문제가 생겼어요. 조금 뒤 다시 해 주세요"); setBusy(""); if (bad) { setErr(bad); setOpen(""); } };
   const link = async (x: Signer) => { const r = await call<{ url: string }>({ a: "link", id: d.id, signer: x.id }); if (!r.ok) return r.msg; if (x.me) router.push(new URL(r.url).pathname); else setUrl(r.url); return ""; };
@@ -26,9 +27,9 @@ export function Detail({ d, live }: { d: Doc; live: boolean }) {
   const step = (x: Signer, on: boolean) => x.step === "signed" ? `${timeText(x.at!)} 서명` : x.step === "declined" ? `${timeText(x.at!)} 거절` : d.status !== "going" ? "서명하지 않음" : x.step === "viewed" ? `${timeText(x.at!)} 열어 봄, 서명 기다림` : on ? (x.me ? "내가 서명할 차례예요" : x.mailOk === false ? "메일이 안 갔어요. 링크를 복사해 보내 주세요" : "링크를 보냈고, 아직 열지 않았어요") : "앞사람이 서명하면 링크가 가요";
   return <>
     <div className="head"><Link className="ib" href="/docs" aria-label="목록으로"><Icon name="back" /></Link><h1>{d.title}</h1></div>
-    <div className="row" style={{ marginBottom: 18 }}><Tag d={d} />{due && <b className="s num">{due}</b>}</div>
+    <div className="row" style={{ marginBottom: 18 }}><Tag d={d} />{due && <b className="s num">{due}</b>}{row && <button className="btn sm see" onClick={() => setOpen("see")}>계약서 보기</button>}</div>
     {d.why && <p className="note wa any" style={{ marginBottom: 18 }}><b>거절 이유</b><br />{d.why}</p>}
-    <ol className="tl">{d.signers.map((x, i) => { const on = now.includes(x), c = x.step === "signed" ? "done" : x.step === "declined" ? "bad" : on ? "now" : ""; return <li key={i} className={c}><span className="pt">{c === "done" ? "✓" : c === "bad" ? "!" : i + 1}</span><h3>{x.name}{x.me && live ? "(나)" : ""} <span className="mu s">{x.org}</span></h3><p className={on && x.mailOk === false && x.step === "sent" ? "s err" : "s mu num"}>{step(x, on)}</p></li>; })}</ol>
+    <div className={row ? "dt" : undefined}><div><ol className="tl">{d.signers.map((x, i) => { const on = now.includes(x), c = x.step === "signed" ? "done" : x.step === "declined" ? "bad" : on ? "now" : ""; return <li key={i} className={c}><span className="pt">{c === "done" ? "✓" : c === "bad" ? "!" : i + 1}</span><h3>{x.name}{x.me && live ? "(나)" : ""} <span className="mu s">{x.org}</span></h3><p className={on && x.mailOk === false && x.step === "sent" ? "s err" : "s mu num"}>{step(x, on)}</p></li>; })}</ol>
     {live && mine && d.order === "seq" && d.signers.some((x) => x.step === "wait") && <p className="note wa" style={{ marginTop: 14 }}><b>아직 상대에게 메일이 가지 않았어요.</b><br />내가 먼저 서명하면 바로 다음 사람에게 메일이 가요.</p>}
     {live && d.status === "done" && <Final d={d} />}
     <hr /><dl className="dl"><dt>서명 기한</dt><dd>{dayText(d.due)} 자정 전까지</dd><dt>서명 순서</dt><dd>{d.order === "seq" ? "순서대로" : "동시에"}</dd>{d.status === "going" && d.remind !== undefined && <><dt>자동 알림</dt><dd>{d.remind ? "링크를 받고 2일, 5일째 아침 9시" : "보내지 않음"}</dd></>}<dt>참조</dt><dd className="any">{d.cc || "없음"}</dd></dl>
@@ -42,7 +43,8 @@ export function Detail({ d, live }: { d: Doc; live: boolean }) {
       <button className="btn b2" onClick={() => setOpen("log")}>감사 기록</button>
       {live && <button className="btn b2" onClick={() => setOpen("tpl")}>서식으로 저장</button>}
       {live && (d.status === "going" ? <button className="btn b3" onClick={() => setOpen("void")}>보내기 취소</button> : <button className="btn b3" onClick={() => setOpen("drop")}>지우기</button>)}
-    </div>
+    </div></div>{row && <Thumb d={row} open={() => setOpen("see")} />}</div>
+    {open === "see" && row && <Contract d={row} close={() => setOpen("")} />}
     {open === "log" && <Modal title="감사 기록" close={() => setOpen("")}><p className="s mu">언제 누가 무엇을 했는지 서비스가 기록한 내용이에요. 한국 시간 기준이에요.</p><table><tbody>{d.log.map((l, i) => <tr key={i}><td><b>{l.what}</b></td><td>{l.who}{l.more && <><br /><span className="s mu any">{l.more}</span></>}</td><td className="num s" style={{ textAlign: "right" }}>{timeText(l.at)}</td></tr>)}</tbody></table><form method="dialog"><button className="btn b2">닫기</button></form></Modal>}
     {open === "more" && grown && <Modal title="기한을 늘렸어요" close={() => setOpen("")}><p>새 기한은 <b>{dayText(d.due)}</b>까지예요.</p><p className="note">{grown}</p><button className="btn" onClick={() => setOpen("")}>확인</button></Modal>}
     {open === "more" && !grown && <Modal title="기한 늘리기" close={() => setOpen("")}><p>지금 기한은 {dayText(d.due)}이에요. 며칠 더 줄까요?</p><div className="chips">{DAYS.map((n) => <button key={n} className="chip" aria-pressed={days === n} onClick={() => setDays(n)}>{n}일</button>)}</div><p className="note">{others.length ? `${others.map((x) => x.name).join(", ")} 님에게 새 기한을 메일로 알리고, 자동 알림은 오늘부터 다시 세요.` : "지금은 내 차례라 메일은 가지 않아요."} 기한이 지난 뒤에는 늘릴 수 없어요.</p><button className="btn" disabled={!!busy} onClick={() => void run("more", more)}>{busy ? "늘리는 중" : `${dayText(new Date(+d.due + days * 864e5))}까지로 늘리기`}</button><button className="btn b2" onClick={() => setOpen("")}>닫기</button></Modal>}

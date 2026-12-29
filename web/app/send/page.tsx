@@ -59,6 +59,7 @@ function Wizard({ first }: { first: Draft }) {
   const er = (k: string) => err[k] && <p className="err" role="alert" id={k + "-e"}>{err[k]}</p>, bad = (k: string) => ({ id: k, "aria-invalid": !!err[k] || undefined, "aria-describedby": err[k] ? k + "-e" : undefined });
   const who = (key: string, x: Partial<Draft["signers"][number]>) => set((v) => ({ ...v, signers: v.signers.map((y) => (y.key === key ? { ...y, ...x } : y)) }));
   const { profile, me } = useAccount();
+  const Go = <button className="btn" disabled={!!busy} onClick={() => void next()}>{busy ? busy : step < 3 ? `다음: ${STEPS[step + 1]}` : "서명 요청 보내기"}</button>;
   return <div className={step === 2 ? "" : "nar"}>
     <div className="head">{step > 0 && <button className="ib" aria-label="이전 단계" onClick={() => go(step - 1)}><Icon name="back" /></button>}<h1 ref={head} tabIndex={-1}>{ASK[step]}</h1>{state && <span className={state === "저장 못 함" ? "s err" : "s mu"} role="status">{state}</span>}</div>
     <ol className="steps">{STEPS.map((n, i) => <li key={n} className={i <= step ? "on" : ""} aria-current={i === step ? "step" : undefined}><b>{i < step ? "✓" : i + 1}</b>{n}</li>)}</ol>
@@ -77,7 +78,7 @@ function Wizard({ first }: { first: Draft }) {
       {!d.signers.some((x) => x.me) && d.signers.length < MAX.people && <button className="btn b2" onClick={() => set((v) => ({ ...v, signers: [person({ me: true, name: profile.name, org: profile.company, email: me?.email ?? "" }), ...v.signers] }))}>나도 서명하기</button>}
       <div><p className="lb" style={{ marginBottom: 8 }}>서명 순서</p><div className="chips"><button className="chip" aria-pressed={d.ord === "seq"} onClick={() => set((v) => ({ ...v, ord: "seq" }))}>위에서부터 순서대로</button><button className="chip" aria-pressed={d.ord === "all"} onClick={() => set((v) => ({ ...v, ord: "all" }))}>동시에</button></div></div>
       <div className="f"><label htmlFor="cc">완료본만 받을 사람 메일 (선택)</label><input className="in" {...bad("cc")} type="email" inputMode="email" autoCapitalize="none" maxLength={200} autoComplete="off" value={d.cc} onChange={(e) => set((v) => ({ ...v, cc: e.target.value }))} />{er("cc")}</div></div>}
-    {step === 2 && (sheet ? <Place d={d} set={set} sheet={sheet} err={err.fields} /> : <div className="empty stack">{lost ? <><p>올린 계약서를 불러오지 못했어요.</p><button className="btn" onClick={() => location.reload()}>다시 불러오기</button><button className="btn b2" onClick={() => go(0)}>파일 다시 올리기</button></> : <p className="mu">계약서를 불러오고 있어요.</p>}</div>)}
+    {step === 2 && (sheet ? <Place d={d} set={set} sheet={sheet} err={err.fields} next={Go} /> : <div className="empty stack">{lost ? <><p>올린 계약서를 불러오지 못했어요.</p><button className="btn" onClick={() => location.reload()}>다시 불러오기</button><button className="btn b2" onClick={() => go(0)}>파일 다시 올리기</button></> : <p className="mu">계약서를 불러오고 있어요.</p>}</div>)}
     {step === 3 && <div className="stack">
       <div className="card"><dl className="dl"><dt>문서</dt><dd>{d.title}</dd><dt>서명자</dt><dd>{d.signers.map((x) => label(d.signers, x)).join(d.ord === "seq" ? " → " : ", ")}</dd><dt>서명 칸</dt><dd>{d.fields.length}개</dd>{d.cc && <><dt>참조</dt><dd style={{ overflowWrap: "anywhere" }}>{d.cc}</dd></>}</dl></div>
       <div><p className="lb" style={{ marginBottom: 8 }}>서명 기한: 보낸 날부터 {d.days}일</p><div className="chips">{DAYS.map((n) => <button key={n} className="chip" aria-pressed={d.days === n} onClick={() => set((v) => ({ ...v, days: n }))}>{n}일</button>)}</div><p className="s mu" style={{ marginTop: 8 }}>오늘 보내면 {dayText(koreaTime(d.days, 12))}까지예요.</p></div>
@@ -85,7 +86,7 @@ function Wizard({ first }: { first: Draft }) {
       <label className="ck"><input type="checkbox" checked={d.remind} onChange={(e) => set((v) => ({ ...v, remind: e.target.checked }))} /><span>서명하지 않으면 링크 받은 날부터 2일, 5일째 아침 9시에 메일로 알림</span></label>
       <p className="note wa">{bond && <b>이 계약서에 보증 내용이 있는 것 같아요.<br /></b>}개인 보증이나 연대보증은 전자서명으로는 효력이 없을 수 있어요. 그 부분은 종이로 받아 주세요.</p>
       <p className="note">{d.ord === "seq" && d.signers[0].me ? "먼저 내가 서명하면, 다음 사람에게 메일로 링크가 가요." : d.ord === "seq" ? `${d.signers[0].name} 님부터 차례로 메일로 링크가 가요.` : "모두에게 메일로 링크가 가요."} 보낸 뒤에는 고칠 수 없어요.</p><button className="btn b2" disabled={!!busy} onClick={() => void save().then((bad) => (bad ? toast(bad) : setTpl(true)))}>서식으로 저장</button>{er("send")}</div>}
-    {(step !== 2 || sheet) && <div className={step === 2 ? "foot flat" : "foot"}><button className="btn" disabled={!!busy} onClick={() => void next()}>{busy ? busy : step < 3 ? `다음: ${STEPS[step + 1]}` : "서명 요청 보내기"}</button></div>}
+    {(step !== 2 || sheet) && <div className={step === 2 ? "foot flat" : "foot"}>{Go}</div>}
     {tpl && <SaveTemplate id={d.id} close={() => setTpl(false)} />}
   </div>;
 }

@@ -5,7 +5,7 @@ import { readText, type Sheet } from "@/lib/pdf";
 import { Page } from "./Page";
 import { toast } from "./Shell";
 /** 서명 칸 놓기: 자리를 누르면 놓이고, 끌면 옮겨진다 */
-export function Place({ d, set, sheet, err }: { d: Draft; set: (f: (d: Draft) => Draft) => void; sheet: Sheet; err?: string }) {
+export function Place({ d, set, sheet, err, next }: { next: React.ReactNode; d: Draft; set: (f: (d: Draft) => Draft) => void; sheet: Sheet; err?: string }) {
   const [who, setWho] = useState((unsigned(d.signers, d.fields)[0] ?? d.signers[0]).key), [kind, setKind] = useState<Kind>("sign"), [p, setP] = useState(() => Math.min(...d.fields.map((f) => f.p), sheet.pages - 1)), [on, setOn] = useState(""), [busy, setBusy] = useState(false);
   const drag = useRef<{ id: string; dx: number; dy: number; r: DOMRect } | null>(null), color = (k: string) => COLORS[d.signers.findIndex((x) => x.key === k)], no = (k: string) => d.signers.findIndex((x) => x.key === k) + 1, name = (k: string) => label(d.signers, d.signers[no(k) - 1]);
   // 빠진 사람이 있다고 알릴 때는 그 사람을 골라 둔다
@@ -31,7 +31,7 @@ export function Place({ d, set, sheet, err }: { d: Draft; set: (f: (d: Draft) =>
   return <div className="split">
     <div className="side"><div className="tools"><p className="lb">누구의 칸인가요?</p><div className="chips">{d.signers.map((x) => <button key={x.key} className="chip who" style={{ "--c": color(x.key) } as React.CSSProperties} aria-pressed={who === x.key} onClick={() => { setWho(x.key); setOn(""); }}>{label(d.signers, x)} {d.fields.filter((f) => f.s === x.key).length}</button>)}</div>
       <p className="lb">무슨 칸인가요?</p><div className="chips">{(Object.keys(KINDS) as Kind[]).map((k) => <button key={k} className="chip" aria-pressed={kind === k} onClick={() => setKind(k)}>{KINDS[k].name}</button>)}</div></div>
-      <button className="btn b2" disabled={busy} onClick={() => void auto()}>{busy ? "찾는 중" : "서명 자리 자동으로 놓기"}</button><p className="s mu" style={{ marginTop: 10 }}>놓은 칸은 끌어서 옮길 수 있어요.</p></div>
+      <button className="btn b2" disabled={busy} onClick={() => void auto()}>{busy ? "찾는 중" : "서명 자리 자동으로 놓기"}</button><p className="s mu" style={{ marginTop: 10 }}>놓은 칸은 끌어서 옮길 수 있어요.</p><div className="nx">{next}</div></div>
     <div>
       <div className="fbar" aria-live="polite"><select className="in who" aria-label={sel ? "이 칸의 주인" : "누구의 칸을 놓을지"} style={{ "--c": color(sel?.s ?? who) } as React.CSSProperties} value={sel?.s ?? who} onChange={(e) => { const s = e.target.value; if (sel) edit(sel.id, (x) => ({ ...x, s })); setWho(s); }}>{d.signers.map((x) => <option key={x.key} value={x.key}>{no(x.key)} {label(d.signers, x)}</option>)}</select>{sel ? <><button className="btn sm" onClick={() => edit(sel.id, (x) => resize(x, 1 / 1.2))}>작게</button><button className="btn sm" onClick={() => edit(sel.id, (x) => resize(x, 1.2))}>크게</button><button className="btn sm b3" onClick={() => del(sel.id)}>지우기</button></> : <span className="s mu">{KINDS[kind].name} 자리를 누르세요</span>}</div>
       {err && <p className="err" role="alert" id="fields" tabIndex={-1}>{err}</p>}
