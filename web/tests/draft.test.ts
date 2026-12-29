@@ -34,3 +34,9 @@ test("보낸 문서 모양", () => {
   const d = toSent(row, new Date("2026-12-30T00:00:00Z")); assert.deepEqual(d.signers.map((x) => x.id), ["a", "b"]); assert.deepEqual(d.log.map((x) => [x.what, x.more]), [["보냄", undefined], ["열람", "로그인 확인, IP 1.2.*.*"]]); assert.equal(badge(d, new Date("2026-12-30T00:00:00Z")).text, "만료 임박");
   const late = toSent(row, new Date("2026-12-31T15:00:00Z")); assert.equal(late.status, "expired"); assert.equal(late.log.at(-1)!.what, "만료");
 });
+
+test("서식: 이름과 메일은 담지 않고, 다시 쓸 때 칸의 주인이 이어진다", async () => {
+  const { rolesOf, fromTpl, unsigned: un, person: pr, blank: bl, resume: re } = await import("../lib/draft.ts"), me = { name: "나", org: "우리", email: "me@a.kr" }, d = bl(me), a = d.signers[1]; a.name = "김도윤"; a.email = "k@b.kr";
+  const roles = rolesOf(d.signers); assert.deepEqual(roles.map((r) => r.role), ["나", "상대"]); assert.ok(!JSON.stringify(roles).includes("김도윤") && !JSON.stringify(roles).includes("k@b.kr")); assert.deepEqual(rolesOf([...d.signers, pr()]).map((r) => r.role), ["나", "상대 1", "상대 2"]);
+  const x = fromTpl({ ...d, title: "용역", pages: 1, roles, fields: d.signers.map((s) => makeField(s.key, "sign", 0, 50, 50, 1.4)), used: 0, used_at: null }, me); assert.notEqual(x.id, d.id); assert.equal(x.signers[0].name, "나"); assert.equal(x.signers[1].name, ""); assert.equal(x.signers[1].role, "상대"); assert.deepEqual(un(x.signers, x.fields), []); assert.equal(re(x), 1);
+});

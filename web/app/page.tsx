@@ -4,7 +4,7 @@ import Link from "next/link";
 import { Photo } from "@/components/art";
 import { DocCard } from "@/components/DocCard";
 import { Icon, type IconName } from "@/components/icons";
-import { TemplateCards } from "@/components/TemplateCards";
+import { MyTemplates, TemplateCards } from "@/components/TemplateCards";
 import { useAccount } from "@/lib/account";
 import { dayText, daysLeft, koreaTime, turn, type Doc } from "@/lib/doc";
 import { useDocs } from "@/lib/docs";
@@ -34,6 +34,7 @@ export default function Home() {
     {!set && <section className="sec"><h2>보낼 준비</h2><div className="g2"><Todo icon="my" title="이름과 회사 적기" text="상대에게 누가 보냈는지 보여요" href="/my" done={!!p.company} /><Todo icon="pen" title="내 서명 만들기" text="한 번 만들면 계속 쓸 수 있어요" href="/my" done={!!p.signature} /></div></section>}
     {sorted}
     {drafts.length > 0 ? <section className="sec"><div className="row btw"><h2>작성 중인 계약서</h2><Link className="btn sm" href="/docs">전체 보기</Link></div><div className="g2">{drafts.slice(0, 4).map((d) => <DocCard key={d.id} d={d} />)}</div></section> : !docs.length && <section className="sec"><h2>내 계약서</h2><div className="card tc wide"><Photo name="done" alt="휴대폰을 보며 기뻐하는 사람" /><div><h3>아직 보낸 계약서가 없어요</h3><p className="mu">계약서를 보내면 누가 서명했는지 여기에서 볼 수 있어요.</p></div></div></section>}
+    <MyTemplates top />
   </div>; }
   return <div className="secs">
     <Hello text="상대는 가입하지 않고 휴대폰으로 서명해요." go={["/login", "로그인하고 시작하기"]}><em>계약서</em>를 보내고<br />서명을 받아요</Hello>

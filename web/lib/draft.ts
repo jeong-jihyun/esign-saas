@@ -1,6 +1,6 @@
 /** 보내기 규칙. 화면과 떼어 두어 npm test로 확인한다. */
 import type { Doc, Signer } from "./doc.ts";
-export type Person = { key: string; me: boolean; name: string; org: string; email: string };
+export type Person = { key: string; me: boolean; name: string; org: string; email: string; role?: string };
 export type Kind = "sign" | "date" | "name" | "check";
 /** 자리와 크기는 쪽의 너비와 높이에 대한 %. s는 Person.key, p는 0부터 */
 export type Field = { id: string; s: string; t: Kind; p: number; x: number; y: number; w: number; h: number };
@@ -66,12 +66,18 @@ export const resume = (d: Draft) => [0, 1, 2].find((i) => Object.keys(gaps(d, i)
 /** 사람을 빼면 그 사람의 칸도 뺀다. 다른 사람의 칸은 그대로 둔다. */
 export const dropPerson = (d: Draft, key: string): Draft => ({ ...d, signers: d.signers.filter((x) => x.key !== key), fields: d.fields.filter((f) => f.s !== key) });
 export const sizeText = (n: number) => n < 1024 * 1024 ? `${Math.max(1, Math.round(n / 1024))}KB` : `${(n / 1024 / 1024).toFixed(1)}MB`;
+/** 서식. 서명자는 이름 대신 역할만 담는다 */
+export type Role = { key: string; me: boolean; role: string };
+export type Tpl = { id: string; title: string; file_name: string; file_path: string; file_size: number; file_hash: string; pages: number; ord: Draft["ord"]; days: number; message: string; remind: boolean; roles: Role[]; fields: Field[]; used: number; used_at: string | null };
+/** 처음 보여 줄 역할 이름. 상대가 여럿이면 번호를 붙인다 */
+export const rolesOf = (people: Person[]): Role[] => { const n = people.filter((x) => !x.me).length; let i = 0; return people.map((x) => ({ key: x.key, me: x.me, role: x.me ? "나" : x.role?.trim() || (i++, n > 1 ? `상대 ${i}` : "상대") })); };
+export const fromTpl = (t: Tpl, me: { name: string; org: string; email: string }): Draft => ({ ...blank(me), title: t.title, file_name: t.file_name, pages: t.pages, ord: t.ord, days: t.days, message: t.message, remind: t.remind, fields: t.fields, signers: t.roles.map((r) => person({ key: r.key, me: r.me, ...(r.me ? me : { role: r.role }) })) });
 /** DB 한 줄. 보낸 뒤에는 서명자와 감사 기록이 붙는다 */
 export type Row = Draft & { status: "draft" | "going" | "done" | "declined" | "void"; from_name: string; due_at: string | null; ended_at: string | null; why: string; file_hash: string; body_hash: string | null; final_hash: string | null; sealed_at: string | null; sign_copies: { name: string; email: string; mail_ok: boolean | null; got_at: string | null }[]; sign_signers: { id: string; no: number; me: boolean; name: string; org: string; email: string; step: Signer["step"]; step_at: string | null; mail_ok: boolean | null }[]; sign_events: { id: number; at: string; what: string; who: string; more: string; ip_head: string }[] };
 /** 보낸 문서. 기한이 지났는데 끝나지 않았으면 만료로 본다 */
 export function toSent(d: Row, now = new Date()): Doc {
   const due = new Date(d.due_at ?? 0), late = d.status === "going" && due < now, log = [...d.sign_events].sort((a, b) => a.id - b.id).map((e) => ({ what: e.what, who: e.who, at: new Date(e.at), more: [e.more, e.ip_head && `IP ${e.ip_head}`].filter(Boolean).join(", ") || undefined }));
-  return { id: d.id, title: d.title, order: d.ord, final: d.sealed_at ? { file: d.file_hash, body: d.body_hash!, final: d.final_hash!, copies: d.sign_copies.map((c) => ({ name: c.name, email: c.email, ok: c.mail_ok, got: !!c.got_at })) } : undefined, status: late ? "expired" : (d.status as Doc["status"]), due, cc: d.cc, why: d.why || undefined, log: late ? [...log, { what: "만료", who: "시스템", at: due, more: undefined }] : log,
+  return { id: d.id, title: d.title, order: d.ord, remind: d.remind, final: d.sealed_at ? { file: d.file_hash, body: d.body_hash!, final: d.final_hash!, copies: d.sign_copies.map((c) => ({ name: c.name, email: c.email, ok: c.mail_ok, got: !!c.got_at })) } : undefined, status: late ? "expired" : (d.status as Doc["status"]), due, cc: d.cc, why: d.why || undefined, log: late ? [...log, { what: "만료", who: "시스템", at: due, more: undefined }] : log,
     signers: [...d.sign_signers].sort((a, b) => a.no - b.no).map((x) => ({ id: x.id, name: x.name, org: x.org, me: x.me, step: x.step, at: x.step_at ? new Date(x.step_at) : undefined, mailOk: x.mail_ok })) };
 }
 /** 작성 중인 문서를 목록에서 쓰는 모양 */

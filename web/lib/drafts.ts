@@ -2,6 +2,7 @@
 import { useEffect, useSyncExternalStore } from "react";
 import { eraseMine, sb, useAccount } from "./account";
 import { call } from "./api";
+import { clearTpls } from "./templates";
 import { newId, type Draft, type Row } from "./draft";
 /** 내 계약서. 작성 중인 것은 여기서 고치고, 보낸 것은 서버(lib/api.ts)만 바꾼다. 표는 sign_docs, 원본 파일은 비공개 저장소 sign-docs/<내 번호>/ */
 const COLS = "id,title,file_name,file_path,file_size,file_hash,pages,ord,cc,days,message,remind,signers,fields,updated_at", MORE = ",status,from_name,due_at,ended_at,why,body_hash,final_hash,sealed_at,sign_copies(name,email,mail_ok,got_at),sign_signers(id,no,me,name,org,email,step,step_at,mail_ok),sign_events(id,at,what,who,more,ip_head)", BOX = "sign-docs";
@@ -41,7 +42,7 @@ export async function saveDraft(d: Draft, file?: Uint8Array): Promise<{ d: Draft
   if (now.who === who) put({ ...now, list: [{ ...BLANK, ...next }, ...(now.list ?? []).filter((x) => x.id !== id)] });
   return { d: { ...next, title: d.title }, err: "" };
 }
-export async function readFile(d: Draft): Promise<Uint8Array | null> {
+export async function readFile(d: { file_path: string }): Promise<Uint8Array | null> {
   const { data } = await (await sb()).storage.from(BOX).download(d.file_path);
   return data ? new Uint8Array(await data.arrayBuffer()) : null;
 }
@@ -65,5 +66,5 @@ export async function copyDoc(id: string): Promise<{ id: string; err: string }> 
 /** 내 계약서와 파일, 이름, 회사, 서명을 모두 지운다. 안 되면 이유를 돌려준다 */
 export async function eraseAll(who: string): Promise<string> {
   const r = await call({ a: "erase" }); if (!r.ok) return r.msg;
-  put({ who, list: [], fail: false }); return (await eraseMine()) ? "" : "지우지 못했어요. 잠시 뒤 다시 해 주세요";
+  put({ who, list: [], fail: false }); clearTpls(); return (await eraseMine()) ? "" : "지우지 못했어요. 잠시 뒤 다시 해 주세요";
 }

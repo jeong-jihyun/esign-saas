@@ -19,6 +19,7 @@ for (const [width, height] of [[320, 640], [390, 844], [884, 1104], [1440, 900]]
     if (u.pathname.endsWith("/token")) return json({ access_token: token, token_type: "bearer", expires_in: 3600, expires_at: exp, refresh_token: "r", user });
     if (u.pathname.endsWith("/user")) return json(user);
     if (u.pathname.endsWith("/sign_profiles")) { if (q.method() === "GET") return json(row ? [row] : []); if (q.method() === "POST") row = [q.postDataJSON()].flat()[0]; if (q.method() === "DELETE") row = null; return r.fulfill({ status: 201, headers: { "access-control-allow-origin": "*" } }); }
+    if (u.pathname.endsWith("/sign_templates")) return json([]);
     if (u.pathname.endsWith("/sign_docs")) {
       const id = u.searchParams.get("id")?.slice(3), i = docs.findIndex((d) => d.id === id), m = q.method();
       if (m === "GET") return json([...docs].sort((a, b) => (a.updated_at < b.updated_at ? 1 : -1)).map((d) => ({ status: "draft", sign_signers: [], sign_events: [], ...d })));

@@ -5,6 +5,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { Photo } from "@/components/art";
 import { Icon, type IconName } from "@/components/icons";
 import { Place } from "@/components/Place";
+import { SaveTemplate } from "@/components/SaveTemplate";
 import { toast } from "@/components/Shell";
 import { load, saveProfile, useAccount } from "@/lib/account";
 import { call } from "@/lib/api";
@@ -18,7 +19,7 @@ const INTRO: [IconName, string, string][] = [["up", "계약서 올리기", "PDF�
 
 function Wizard({ first }: { first: Draft }) {
   const router = useRouter(), saved = useRef(first.updated_at ? first : null), [d, setD] = useState(first), [step, setStep] = useState(() => (first.updated_at ? resume(first) : 0));
-  const [sheet, setSheet] = useState<Sheet | null>(null), [file, setFile] = useState<Uint8Array | null>(null), [err, setErr] = useState<Record<string, string>>({}), [busy, setBusy] = useState(""), [state, setState] = useState<"" | "저장하는 중" | "저장됨" | "저장 못 함">(""), [bond, setBond] = useState(false), [lost, setLost] = useState(false);
+  const [sheet, setSheet] = useState<Sheet | null>(null), [file, setFile] = useState<Uint8Array | null>(null), [err, setErr] = useState<Record<string, string>>({}), [busy, setBusy] = useState(""), [state, setState] = useState<"" | "저장하는 중" | "저장됨" | "저장 못 함">(""), [bond, setBond] = useState(false), [lost, setLost] = useState(false), [tpl, setTpl] = useState(false);
   const pick = useRef<HTMLInputElement>(null), head = useRef<HTMLHeadingElement>(null), live = useRef(d), raw = useRef(file), chain = useRef<Promise<unknown>>(Promise.resolve()); live.current = d; raw.current = file;
   const set = useCallback((f: (d: Draft) => Draft) => { setD(f); setErr({}); }, []);
   // 저장은 한 줄로 세워서 늦게 끝난 옛 저장이 새 내용을 덮지 않게 한다
@@ -68,7 +69,7 @@ function Wizard({ first }: { first: Draft }) {
       <div className="f"><label htmlFor="ti">문서 이름</label><input className="in" {...bad("ti")} maxLength={100} value={d.title} placeholder="예: 홈페이지 유지보수 계약서" onChange={(e) => set((v) => ({ ...v, title: e.target.value }))} />{er("ti")}</div>
       <p className="note">올린 계약서는 나만 볼 수 있는 곳에 보관해요.</p></div>}
     {step === 1 && <div className="stack">
-      {d.signers.map((x, i) => <div className="card stack" key={x.key} style={{ "--c": COLORS[i] } as React.CSSProperties}><div className="row btw"><div className="row"><span className="num1">{i + 1}</span><h2>{x.me ? "나" : "상대"}</h2></div>
+      {d.signers.map((x, i) => <div className="card stack" key={x.key} style={{ "--c": COLORS[i] } as React.CSSProperties}><div className="row btw"><div className="row"><span className="num1">{i + 1}</span><h2>{x.me ? "나" : x.role || "상대"}</h2></div>
         <div className="row" style={{ gap: 4 }}>{i > 0 && <button className="btn sm b3 up" onClick={() => set((v) => { const s = [...v.signers]; [s[i - 1], s[i]] = [s[i], s[i - 1]]; return { ...v, signers: s }; })}>위로</button>}{(x.me ? d.signers.length > 1 : d.signers.filter((y) => !y.me).length > 1) && <button className="btn sm b3" onClick={() => set((v) => dropPerson(v, x.key))}>{x.me ? "나는 빼기" : "빼기"}</button>}</div></div>
         {x.me ? <><p {...bad("n" + i)} tabIndex={-1}><b>{x.name || "이름 없음"}</b> <span className="mu s">{x.org}</span></p>{er("n" + i)}{(!x.name || !x.org) && <Link className="btn b2" href="/my">마이에서 이름과 회사 적기</Link>}{!me?.email && <div className="f"><label htmlFor={"e" + i}>완료본 받을 내 메일 (선택)</label><input className="in" {...bad("e" + i)} type="email" inputMode="email" autoCapitalize="none" maxLength={200} value={x.email} onChange={(e) => who(x.key, { email: e.target.value })} />{er("e" + i)}</div>}</>
           : <><div className="f"><label htmlFor={"n" + i}>이름</label><input className="in" {...bad("n" + i)} maxLength={30} autoComplete="off" value={x.name} onChange={(e) => who(x.key, { name: e.target.value })} />{er("n" + i)}</div><div className="f"><label htmlFor={"o" + i}>회사 (없으면 비워 두세요)</label><input className="in" id={"o" + i} maxLength={60} autoComplete="off" value={x.org} onChange={(e) => who(x.key, { org: e.target.value })} /></div><div className="f"><label htmlFor={"e" + i}>메일</label><input className="in" {...bad("e" + i)} type="email" inputMode="email" autoCapitalize="none" maxLength={200} autoComplete="off" placeholder="name@company.com" value={x.email} onChange={(e) => who(x.key, { email: e.target.value })} />{er("e" + i)}</div></>}</div>)}
@@ -81,10 +82,11 @@ function Wizard({ first }: { first: Draft }) {
       <div className="card"><dl className="dl"><dt>문서</dt><dd>{d.title}</dd><dt>서명자</dt><dd>{d.signers.map((x) => label(d.signers, x)).join(d.ord === "seq" ? " → " : ", ")}</dd><dt>서명 칸</dt><dd>{d.fields.length}개</dd>{d.cc && <><dt>참조</dt><dd style={{ overflowWrap: "anywhere" }}>{d.cc}</dd></>}</dl></div>
       <div><p className="lb" style={{ marginBottom: 8 }}>서명 기한: 보낸 날부터 {d.days}일</p><div className="chips">{DAYS.map((n) => <button key={n} className="chip" aria-pressed={d.days === n} onClick={() => set((v) => ({ ...v, days: n }))}>{n}일</button>)}</div><p className="s mu" style={{ marginTop: 8 }}>오늘 보내면 {dayText(koreaTime(d.days, 12))}까지예요.</p></div>
       <div className="f"><label htmlFor="ms">함께 보낼 말</label><textarea className="in" id="ms" maxLength={500} value={d.message} onChange={(e) => set((v) => ({ ...v, message: e.target.value }))} /></div>
-      <label className="ck"><input type="checkbox" checked={d.remind} onChange={(e) => set((v) => ({ ...v, remind: e.target.checked }))} /><span>서명하지 않으면 2일, 5일째 아침 9시에 메일로 알림</span></label>
+      <label className="ck"><input type="checkbox" checked={d.remind} onChange={(e) => set((v) => ({ ...v, remind: e.target.checked }))} /><span>서명하지 않으면 링크 받은 날부터 2일, 5일째 아침 9시에 메일로 알림</span></label>
       <p className="note wa">{bond && <b>이 계약서에 보증 내용이 있는 것 같아요.<br /></b>}개인 보증이나 연대보증은 전자서명으로는 효력이 없을 수 있어요. 그 부분은 종이로 받아 주세요.</p>
-      <p className="note">{d.ord === "seq" && d.signers[0].me ? "먼저 내가 서명하면, 다음 사람에게 메일로 링크가 가요." : d.ord === "seq" ? `${d.signers[0].name} 님부터 차례로 메일로 링크가 가요.` : "모두에게 메일로 링크가 가요."} 보낸 뒤에는 고칠 수 없어요.</p>{er("send")}</div>}
+      <p className="note">{d.ord === "seq" && d.signers[0].me ? "먼저 내가 서명하면, 다음 사람에게 메일로 링크가 가요." : d.ord === "seq" ? `${d.signers[0].name} 님부터 차례로 메일로 링크가 가요.` : "모두에게 메일로 링크가 가요."} 보낸 뒤에는 고칠 수 없어요.</p><button className="btn b2" disabled={!!busy} onClick={() => void save().then((bad) => (bad ? toast(bad) : setTpl(true)))}>서식으로 저장</button>{er("send")}</div>}
     {(step !== 2 || sheet) && <div className={step === 2 ? "foot flat" : "foot"}><button className="btn" disabled={!!busy} onClick={() => void next()}>{busy ? busy : step < 3 ? `다음: ${STEPS[step + 1]}` : "서명 요청 보내기"}</button></div>}
+    {tpl && <SaveTemplate id={d.id} close={() => setTpl(false)} />}
   </div>;
 }
 function Send() {

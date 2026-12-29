@@ -38,11 +38,28 @@ const later = (p: Promise<unknown>) => { const q = p.catch((e) => console.error(
 const give = async (d: Row, c: Row) => { const ok = await mail({ to: c.email, subject: `[사인함] 완료본이 도착했어요: ${line(d.title)}`, head: "모두 서명해서 계약이 완료됐어요", rows: [["문서", line(d.title)], ["보낸 사람", line([d.from_org, d.from_name].filter(Boolean).join(" "))], ["내려받기", `${day(c.until)}까지`]], button: ["완료본 PDF 받기", `${SITE}/d/${c.token}`], foot: "서명과 감사 기록이 들어 있는 완료본이에요. 기간이 지나면 이 링크로 받을 수 없으니 지금 저장해 두세요. 이 메일을 다른 사람에게 전하면 그 사람도 완료본을 볼 수 있어요." }); must(await db.from("sign_copies").update({ mail_ok: ok, mailed_at: new Date().toISOString() }).eq("id", c.id).select("id")); return ok; };
 const pdfUrl = async (d: Row) => must(await db.storage.from("sign-docs").createSignedUrl(d.final_path, 120, { download: `${line(d.title).replace(/[\\/:*?"<>|]/g, " ")} 완료본.pdf` })).signedUrl;
 /** 서명 요청 메일. 보낸 결과를 서명자에 적는다 */
-async function ask(d: Row, s: Row, again = false) {
+async function ask(d: Row, s: Row, how: "" | "again" | "later" = "") {
   if (s.me) return true;
-  const ok = await mail({ to: s.email, replyTo: await ownerMail(d), subject: `[사인함] ${again ? "다시 알림: " : ""}${from(d)} 계약서 서명을 요청했어요`, head: `${line(s.name)} 님, ${from(d)} 계약서 서명을 요청했어요`, rows: [["문서", line(d.title)], ["보낸 사람", line([d.from_org, d.from_name].filter(Boolean).join(" "))], ["서명 기한", `${day(d.due_at)}까지`]], body: d.message || undefined, button: ["계약서 읽고 서명하기", url(s)], foot: "가입하지 않아도 서명할 수 있어요. 이 링크는 받은 분만 쓰는 것이니 다른 사람에게 전하지 마세요. 모르는 곳에서 온 요청이면 누르지 말고 지워 주세요." });
+  const until = day(d.due_at);
+  const ok = await mail({ to: s.email, replyTo: await ownerMail(d), subject: how === "later" ? `[사인함] 서명 기한이 ${until}까지로 늘었어요: ${line(d.title)}` : `[사인함] ${how ? "다시 알림: " : ""}${from(d)} 계약서 서명을 요청했어요`, head: how === "later" ? `${line(s.name)} 님, 서명 기한이 ${until}까지로 늘었어요` : how ? `${line(s.name)} 님, 아직 서명을 기다리고 있어요` : `${line(s.name)} 님, ${from(d)} 계약서 서명을 요청했어요`, rows: [["문서", line(d.title)], ["보낸 사람", line([d.from_org, d.from_name].filter(Boolean).join(" "))], ["서명 기한", `${until}까지`]], body: d.message || undefined, button: ["계약서 읽고 서명하기", url(s)], foot: "가입하지 않아도 서명할 수 있어요. 이 링크는 받은 분만 쓰는 것이니 다른 사람에게 전하지 마세요. 모르는 곳에서 온 요청이면 누르지 말고 지워 주세요." });
   must(await db.from("sign_signers").update({ mailed_at: new Date().toISOString(), mail_ok: ok }).eq("id", s.id).select("id"));
   return ok;
+}
+/** 매시간 예약으로 불린다. 누가 불러도 할 일이 있을 때만 움직이고, 같은 알림은 두 번 보내지 않는다. 메일은 한국 시각 아침 9시부터 밤 9시 사이에만 */
+const awake = () => { const h = new Date(Date.now() + 9 * 3600e3).getUTCHours(); return h >= 9 && h < 21; };
+async function tick() {
+  const stuck: Row[] = must(await db.from("sign_docs").select("id").eq("status", "done").is("sealed_at", null).gt("ended_at", new Date(Date.now() - 2 * 864e5).toISOString()).order("ended_at").limit(3)); for (const x of stuck) await seal(x.id);
+  if (!awake()) return;
+  const each = async (ids: string[], f: (id: string) => Promise<void>) => { for (let i = 0; i < ids.length; i += 4) await Promise.all(ids.slice(i, i + 4).map((id) => f(id).catch((e) => console.error("알림 실패", (e as Row)?.message ?? "")))); };
+  await each(must(await db.rpc("sign_due_remind", { p_max: 24 })), async (id) => {
+    const s: Row = must(await db.from("sign_signers").select("*,sign_docs(*)").eq("id", id).single()), d = s.sign_docs;
+    const ok = s.me ? await mail({ to: await ownerMail(d), subject: `[사인함] 내가 서명할 차례예요: ${line(d.title)}`, head: "내가 서명할 차례예요", rows: [["문서", line(d.title)], ["서명 기한", `${day(d.due_at)}까지`]], body: d.ord === "seq" && (d.signers as Row[]).length > 1 ? "내가 서명해야 다음 사람에게 메일이 가요." : undefined, button: ["내 서명하기", `${SITE}/docs?id=${d.id}`] }) : await ask(d, s, "again");
+    if (ok) must(await db.rpc("sign_log", { p_doc: d.id, p_what: "자동 알림", p_who: s.name, p_more: "", p_ip: "", p_ua: "" }));
+  });
+  await each(must(await db.rpc("sign_due_expired", { p_max: 24 })), async (id) => {
+    const d: Row = must(await db.from("sign_docs").select("*,sign_signers(name,step,no)").eq("id", id).single()), left = (d.sign_signers as Row[]).filter((x) => x.step !== "signed").sort((a, b) => a.no - b.no).map((x) => line(x.name)).join(", ");
+    await mail({ to: await ownerMail(d), subject: `[사인함] 기한이 지나 만료됐어요: ${line(d.title)}`, head: "기한이 지나 계약서가 만료됐어요", rows: [["문서", line(d.title)], ["서명 기한", `${day(d.due_at)}까지`], ["남은 서명자", left]], button: ["고쳐서 새로 보내기", `${SITE}/docs?id=${d.id}`], foot: "받은 링크로는 더 서명할 수 없어요. 같은 내용으로 새로 보내려면 문서 화면에서 '고쳐서 새로 보내기'를 눌러 주세요." });
+  });
 }
 const state = (d: Row, s: Row) => s.step === "signed" ? "signed" : d.status === "declined" ? "declined" : d.status === "void" ? "void" : d.status !== "going" ? "none" : new Date(d.due_at) < new Date() ? "expired" : s.step === "wait" ? "wait" : "open";
 const CLOSED = "지금은 서명할 수 없는 계약서예요. 화면을 새로고침해 주세요";
@@ -56,6 +73,7 @@ Deno.serve(async (req) => {
     const q: Row = await req.json().catch(() => ({})), ip = (req.headers.get("x-forwarded-for") ?? "").split(",")[0].trim(), ua = req.headers.get("user-agent") ?? "", log = { p_ip: ip, p_ua: ua };
     const jwt = (req.headers.get("authorization") ?? "").replace(/^Bearer /i, ""), user = async () => (jwt.split(".").length === 3 ? (await db.auth.getUser(jwt)).data.user : null);
 
+    if (q.a === "tick") { later(tick()); return out({ ok: true }); }
     // 완료본을 만드는 쪽(Vercel). 열쇠가 맞을 때만
     if (q.a === "job" || q.a === "sealed") {
       if (!/^[0-9a-f-]{36}$/.test(q.id ?? "") || !/^[0-9a-f]{48}$/.test(q.key ?? "")) throw new Say("잘못된 요청이에요");
@@ -131,7 +149,7 @@ Deno.serve(async (req) => {
     if (q.a === "erase") {
       const docs: Row[] = must(await db.from("sign_docs").select("status,due_at").eq("owner", me.id)); if (docs.some((x) => x.status === "going" && new Date(x.due_at) > new Date())) throw new Say("서명 중인 계약서가 있어요. 먼저 보내기를 취소해 주세요");
       const files = must(await db.storage.from("sign-docs").list(me.id, { limit: 200 })); if (files.length) must(await db.storage.from("sign-docs").remove(files.map((f: Row) => `${me.id}/${f.name}`)));
-      must(await db.from("sign_docs").delete().eq("owner", me.id).select("id")); return out({ ok: true });
+      must(await db.from("sign_docs").delete().eq("owner", me.id).select("id")); must(await db.from("sign_templates").delete().eq("owner", me.id).select("id")); return out({ ok: true });
     }
     if (!/^[0-9a-f-]{36}$/.test(q.id ?? "")) throw new Say("잘못된 요청이에요");
     const d: Row = must(await db.from("sign_docs").select("*").eq("id", q.id).eq("owner", me.id).maybeSingle()); if (!d) throw new Say("찾는 계약서가 없어요");
@@ -150,8 +168,13 @@ Deno.serve(async (req) => {
     if (q.a === "remind") {
       const s = (await people()).find((x) => x.id === q.signer); if (!open || !s || s.me || !["sent", "viewed"].includes(s.step)) throw new Say(CLOSED);
       const wait = s.mail_ok && s.mailed_at ? 600 - (Date.now() - +new Date(s.mailed_at)) / 1000 : 0; if (wait > 0) throw new Say(`방금 보냈어요. ${Math.ceil(wait / 60)}분 뒤에 다시 보낼 수 있어요`);
-      if (!await ask(d, s, true)) throw new Say("메일을 보내지 못했어요. 메일 주소를 확인하거나 링크를 복사해 보내 주세요");
+      if (!await ask(d, s, "again")) throw new Say("메일을 보내지 못했어요. 메일 주소를 확인하거나 링크를 복사해 보내 주세요");
       must(await db.rpc("sign_log", { p_doc: d.id, p_what: "다시 알림", p_who: s.name, p_more: "", ...log })); return out({ ok: true });
+    }
+    if (q.a === "extend") {
+      const r: Row = must(await db.rpc("sign_extend", { p_doc: d.id, p_owner: me.id, p_days: Number(q.days), ...log }));
+      if (r.r !== "ok") throw new Say(({ many: "기한은 다섯 번까지 늘릴 수 있어요", far: "오늘부터 90일 안으로만 늘릴 수 있어요", state: "이미 끝났거나 기한이 지난 계약서예요" } as Row)[r.r] ?? "잘못된 요청이에요");
+      const to = (await people()).filter((x) => !x.me && ["sent", "viewed"].includes(x.step)), sent = await Promise.all(to.map((x) => ask({ ...d, due_at: r.due }, x, "later"))); return out({ ok: true, failed: to.filter((_, i) => !sent[i]).map((x) => x.name) });
     }
     if (q.a === "link") { const s = (await people()).find((x) => x.id === q.signer); if (!open || !s || !["sent", "viewed"].includes(s.step)) throw new Say(CLOSED); return out({ ok: true, url: url(s) }); }
     if (q.a === "void") {
