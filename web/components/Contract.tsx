@@ -27,9 +27,9 @@ function useSigns(d: Row, want: boolean) {
   return list;
 }
 /** 보기만 하는 칸. 마친 칸은 적힌 그대로, 남은 칸은 누구를 기다리는지 보여 준다 */
-const Fields = ({ d, p, signs }: { d: Row; p: number; signs: Sign[] }) => <>{d.fields.filter((f) => f.p === p).map((f) => {
+const Fields = ({ d, p, signs, small }: { d: Row; p: number; signs: Sign[]; small?: boolean }) => <>{d.fields.filter((f) => f.p === p).map((f) => {
   const i = d.signers.findIndex((x) => x.key === f.s), who = d.signers[i], done = d.sign_signers.find((x) => x.no === i + 1)?.step === "signed", s = signs.find((x) => x.no === i + 1), at = { left: `${f.x}%`, top: `${f.y}%`, width: `${f.w}%`, height: `${f.h}%` } as React.CSSProperties;
-  if (!done) return <div key={f.id} className="fd see" style={at}>{f.t === "sign" ? `${who?.name ?? ""} 서명 전` : `${KINDS[f.t].name} 전`}</div>;
+  if (!done) return <div key={f.id} className="fd see" style={at}>{f.t === "sign" && !small ? `${who?.name ?? ""} 서명 전` : `${KINDS[f.t].name} 전`}</div>;
   return <div key={f.id} className="fd past" style={at}>{f.t === "check" ? "✓" : f.t === "name" ? who.name : !s ? "" : f.t === "date" ? dateText(new Date(s.at)) : <img src={s.sign} alt={`${who.name} 서명`} />}</div>;
 })}</>;
 const WIDE = "(min-width:1340px)";
@@ -37,7 +37,7 @@ const WIDE = "(min-width:1340px)";
 export function Thumb({ d, open }: { d: Row; open: () => void }) {
   const [wide, setWide] = useState(false); useEffect(() => { const m = matchMedia(WIDE), f = () => setWide(m.matches); f(); m.addEventListener("change", f); return () => m.removeEventListener("change", f); }, []);
   const { s, bad, again } = useSheet(d, wide), signs = useSigns(d, wide), now = d.sign_signers.filter((x) => x.step !== "signed").sort((a, b) => a.no - b.no)[0], key = now && d.signers[now.no - 1]?.key, p = Math.min((d.fields.find((f) => f.s === key) ?? d.fields[0])?.p ?? 0, d.pages - 1);
-  return <aside className="pv">{wide && <><p className="s mu">서명하는 쪽 ({p + 1}/{d.pages})</p>{s ? <button className="thumb" aria-label="계약서 크게 보기" onClick={open}><Page sheet={s} p={p}><Fields d={d} p={p} signs={signs} /></Page></button> : bad ? <button className="btn b2 sm" onClick={again}>다시 불러오기</button> : <p className="empty s mu">불러오는 중</p>}</>}</aside>;
+  return <aside className="pv">{wide && <><p className="s mu">서명하는 쪽 ({p + 1}/{d.pages})</p>{s ? <button className="thumb" aria-label="계약서 크게 보기" onClick={open}><Page sheet={s} p={p}><Fields d={d} p={p} signs={signs} small /></Page></button> : bad ? <button className="btn b2 sm" onClick={again}>다시 불러오기</button> : <p className="empty s mu">불러오는 중</p>}</>}</aside>;
 }
 export function Contract({ d, close }: { d: Row; close: () => void }) {
   const { s, bad, again } = useSheet(d, true), signs = useSigns(d, true), left = d.sign_signers.filter((x) => x.step !== "signed").sort((a, b) => a.no - b.no);
