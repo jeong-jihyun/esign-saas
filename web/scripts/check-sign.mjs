@@ -18,7 +18,7 @@ try { for (const [width, height] of [[390, 844], [320, 640], [884, 1104], [1440,
     if (check) { for (const [k, y] of [["체크", 0.6], ["이름", 0.7], ["날짜", 0.8]]) { await p.locator(".chip.who").nth(1).click(); await btn(p, k).click(); const pg = p.locator(".pg"), r = await pg.boundingBox(); await pg.click({ position: { x: r.width * 0.5, y: r.height * y } }); } }
     await btn(p, "다음: 확인").click(); await p.getByRole("heading", { name: "이대로 맞나요?" }).waitFor(); };
   // 1. 보내기. 내가 첫 순서라 아직 메일은 안 간다
-  await write(true); await shot(p, "send"); await btn(p, "서명 요청 보내기").click(); await p.waitForURL("**/docs?id=*"); await p.locator(".pane").getByText("내가 서명할 차례예요").waitFor(); assert.equal(S.mails.length, 0); await shot(p, "going-me"); const doc = p.url().split("id=")[1];
+  await write(true); await shot(p, "send"); await btn(p, "서명 요청 보내기").click(); await p.waitForURL("**/docs?id=*"); await p.locator(".pane").getByText("내가 서명할 차례예요").waitFor(); assert.equal(S.mails.length, 0); await p.getByText("아직 상대에게 메일이 가지 않았어요").waitFor(); await shot(p, "going-me"); const doc = p.url().split("id=")[1];
   // 2. 내 서명
   await btn(p, "내 서명하기").click(); await p.waitForURL("**/s/*"); await btn(p, "계약서 읽기").click(); await p.getByText("아래 동의에 표시해").waitFor(); await p.getByRole("checkbox").check(); await btn(p, "계약서 읽기").click(); await p.getByText("남은 칸 1개").waitFor(); await btn(p, "다음 칸으로").click(); await p.waitForTimeout(700); await btn(p, "서명 칸").click(); await draw(p); await btn(p, "이 서명 넣기").click(); await p.evaluate(() => scrollTo(0, document.body.scrollHeight)); await btn(p, "서명 제출").click(); await p.locator("dialog").getByRole("button", { name: "서명 제출" }).click(); await p.getByText("서명을 제출했어요").waitFor(); await shot(p, "end");
   // 3. 상대: 메일 → 코드 → 읽기 → 서명

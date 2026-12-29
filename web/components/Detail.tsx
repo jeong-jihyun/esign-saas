@@ -25,6 +25,7 @@ export function Detail({ d, live }: { d: Doc; live: boolean }) {
     <div className="row" style={{ marginBottom: 18 }}><Tag d={d} />{due && <b className="s num">{due}</b>}</div>
     {d.why && <p className="note wa any" style={{ marginBottom: 18 }}><b>거절 이유</b><br />{d.why}</p>}
     <ol className="tl">{d.signers.map((x, i) => { const on = now.includes(x), c = x.step === "signed" ? "done" : x.step === "declined" ? "bad" : on ? "now" : ""; return <li key={i} className={c}><span className="pt">{c === "done" ? "✓" : c === "bad" ? "!" : i + 1}</span><h3>{x.name}{x.me && live ? "(나)" : ""} <span className="mu s">{x.org}</span></h3><p className={on && x.mailOk === false && x.step === "sent" ? "s err" : "s mu num"}>{step(x, on)}</p></li>; })}</ol>
+    {live && mine && d.order === "seq" && d.signers.some((x) => x.step === "wait") && <p className="note wa" style={{ marginTop: 14 }}><b>아직 상대에게 메일이 가지 않았어요.</b><br />내가 먼저 서명하면 바로 다음 사람에게 메일이 가요.</p>}
     <hr /><dl className="dl"><dt>서명 기한</dt><dd>{dayText(d.due)} 자정 전까지</dd><dt>서명 순서</dt><dd>{d.order === "seq" ? "순서대로" : "동시에"}</dd><dt>참조</dt><dd className="any">{d.cc || "없음"}</dd></dl>
     {err && <p className="err" role="alert" style={{ marginTop: 14 }}>{err}</p>}
     <div className="acts">
