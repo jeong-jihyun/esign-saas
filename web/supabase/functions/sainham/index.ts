@@ -176,6 +176,7 @@ Deno.serve(async (req) => {
       if (r.r !== "ok") throw new Say(({ many: "기한은 다섯 번까지 늘릴 수 있어요", far: "오늘부터 90일 안으로만 늘릴 수 있어요", state: "이미 끝났거나 기한이 지난 계약서예요" } as Row)[r.r] ?? "잘못된 요청이에요");
       const to = (await people()).filter((x) => !x.me && ["sent", "viewed"].includes(x.step)), sent = await Promise.all(to.map((x) => ask({ ...d, due_at: r.due }, x, "later"))); return out({ ok: true, failed: to.filter((_, i) => !sent[i]).map((x) => x.name) });
     }
+    if (q.a === "signs") return out({ ok: true, signs: (await people()).filter((x) => x.step === "signed").map((x) => ({ no: x.no, at: x.step_at, sign: x.signature })) });
     if (q.a === "link") { const s = (await people()).find((x) => x.id === q.signer); if (!open || !s || !["sent", "viewed"].includes(s.step)) throw new Say(CLOSED); return out({ ok: true, url: url(s) }); }
     if (q.a === "void") {
       const to = (await people()).filter((x) => !x.me && ["sent", "viewed"].includes(x.step)); if (must(await db.rpc("sign_void", { p_doc: d.id, p_owner: me.id, ...log })) !== "ok") throw new Say("이미 끝난 계약서예요");
